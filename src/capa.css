@@ -1,0 +1,174 @@
+/* Capa do jogo (capa.js): carregamento e escolha de personagem. Carregado depois de style.css e só mexe dentro de
+   #start.capa. --tom = cor do personagem escolhido (capa.js) */
+#start.capa { --tom: #ffd166; --tinta: #0d0b14; --texto: #f2ece2; --apagado: #a79fbb;
+  display: block; padding: 0; overflow: hidden; background: var(--tinta); }
+
+/* ---------- fundo: fotos (intro.js) e, quando pronto, véu na cor do personagem ---------- */
+#start.capa .cp-veu { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .8s ease, background .6s ease;
+  background:
+    radial-gradient(ellipse 34% 58% at 64% 58%, color-mix(in srgb, var(--tom) 38%, transparent), transparent 72%),
+    linear-gradient(90deg, rgba(10, 8, 20, .94) 0%, rgba(10, 8, 20, .72) 38%, rgba(10, 8, 20, .45) 70%, rgba(10, 8, 20, .7) 100%),
+    linear-gradient(0deg, rgba(10, 8, 20, .9) 0%, transparent 30%); }
+#start.capa.pronto .cp-veu { opacity: 1; }
+#start.capa.pronto .intro-cap { opacity: 0 !important; pointer-events: none; }
+#start.capa.pronto #intro .slide { filter: saturate(.6) blur(2px); }
+/* nome gigante vazado atrás do personagem */
+#start.capa .cp-eco { position: absolute; left: 30vw; right: 0; top: 50%; transform: translateY(-50%); text-align: center; pointer-events: none;
+  font: 400 clamp(120px, 22vw, 340px)/.8 Anton, Impact, sans-serif; text-transform: uppercase; letter-spacing: .02em; white-space: nowrap; overflow: hidden;
+  color: transparent; -webkit-text-stroke: 2px color-mix(in srgb, var(--tom) 45%, transparent); opacity: 0; transition: opacity .8s; }
+#start.capa.pronto .cp-eco { opacity: .55; }
+#start.capa #cp-3d { position: absolute; left: 32vw; top: 2vh; width: 66vw; height: 88vh; /* canvas não estica só com left/right: tamanho explícito */ opacity: 0; transition: opacity .8s .1s; cursor: grab; touch-action: pan-y; }
+#start.capa.pronto #cp-3d { opacity: 1; }
+#start.capa #cp-3d:active { cursor: grabbing; }
+
+/* ---------- logo: grande no meio enquanto carrega, pequeno no canto quando pronto ---------- */
+#start.capa .cp-topo { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); text-align: center; z-index: 2;
+  transition: left .7s cubic-bezier(.2, .8, .2, 1), top .7s cubic-bezier(.2, .8, .2, 1), transform .7s cubic-bezier(.2, .8, .2, 1); }
+#start.capa .cp-topo .logo { font-size: clamp(72px, 13vw, 150px); transition: font-size .7s cubic-bezier(.2, .8, .2, 1); }
+#start.capa .cp-topo .sub { margin-top: 6px; font-size: 13px; font-weight: 600; letter-spacing: .28em; text-transform: uppercase; color: #e6dccf; transition: opacity .4s; }
+#start.capa.pronto .cp-topo { left: 48px; top: 32px; transform: none; text-align: left; }
+#start.capa.pronto .cp-topo .logo { font-size: 44px; }
+#start.capa.pronto .cp-topo .sub { font-size: 10px; letter-spacing: .3em; color: var(--apagado); }
+
+/* ---------- carregando ---------- */
+#start.capa .cp-carrega { position: absolute; left: 50%; top: 40%; transform: translate(-50%, 110px); width: min(440px, 80vw); text-align: center; z-index: 2; }
+#start.capa #loading { margin: 0 0 12px; font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: #cfc6dd; }
+#start.capa #loadbar { width: 100%; margin: 0; height: 3px; }
+#start.capa.pronto .cp-carrega { display: none; }
+
+/* ---------- botões de cima ---------- */
+#cp-controles { position: absolute; right: 48px; top: 40px; z-index: 3; font: 800 12px Inter, sans-serif; letter-spacing: .14em; text-transform: uppercase;
+  color: var(--texto); background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .22); padding: 10px 18px; cursor: pointer; transition: background .15s, border-color .15s; }
+#cp-controles::before { content: "?"; display: inline-grid; place-items: center; width: 16px; height: 16px; margin-right: 8px; border: 1px solid currentColor; border-radius: 50%; font-size: 10px; }
+#cp-controles:hover { background: rgba(255, 255, 255, .14); border-color: var(--tom); }
+
+/* ---------- ficha do personagem ---------- */
+#start.capa #escolha { margin: 0; }
+#start.capa .cp-ficha { position: absolute; left: 48px; top: 50%; transform: translateY(-58%); width: min(460px, 36vw); z-index: 2; text-align: left; }
+#start.capa .esc-t { margin: 0 0 18px; font: 800 11px Inter, sans-serif; letter-spacing: .3em; text-transform: uppercase; color: var(--apagado); }
+#start.capa .esc-t::before { content: ""; display: inline-block; width: 28px; height: 2px; margin: 0 10px 3px 0; background: var(--tom); vertical-align: middle; transition: background .4s; }
+.cp-papel { display: inline-block; padding: 5px 10px; font: 800 12px Inter, sans-serif; letter-spacing: .16em; text-transform: uppercase; color: var(--tinta, #0d0b14); background: var(--tom); transition: background .4s; }
+.cp-nome { margin: 22px 0 0; font: 400 clamp(64px, 7.4vw, 112px)/.88 Anton, Impact, sans-serif; text-transform: uppercase; letter-spacing: .01em; color: #fff; text-shadow: 0 6px 40px rgba(0, 0, 0, .5); }
+.cp-nome span { display: block; }
+.cp-nome small { display: block; font-size: .38em; line-height: 1.05; letter-spacing: .06em; color: var(--tom); transition: color .4s; }
+.cp-bio { margin-top: 18px; max-width: 400px; font-size: 16px; line-height: 1.5; color: var(--texto); }
+.cp-dados { margin-top: 22px; display: grid; grid-template-columns: auto 1fr; gap: 10px 22px; max-width: 420px; border-top: 1px solid rgba(255, 255, 255, .14); padding-top: 18px; }
+.cp-dados div { display: contents; }
+.cp-dados dt { font: 800 10px/1.9 Inter, sans-serif; letter-spacing: .22em; text-transform: uppercase; color: var(--apagado); }
+.cp-dados dd { font-size: 15px; font-weight: 600; color: #fff; }
+.cp-dados blockquote { grid-column: 1 / -1; margin-top: 6px; font-size: 15px; font-style: italic; color: color-mix(in srgb, var(--tom) 70%, #fff); }
+/* entrada da ficha a cada troca */
+#start.capa.cp-troca .cp-papel, #start.capa.cp-troca .cp-nome, #start.capa.cp-troca .cp-bio, #start.capa.cp-troca .cp-dados { animation: cp-entra .5s cubic-bezier(.2, .8, .2, 1) both; }
+#start.capa.cp-troca .cp-nome { animation-delay: .04s; }
+#start.capa.cp-troca .cp-bio { animation-delay: .1s; }
+#start.capa.cp-troca .cp-dados { animation-delay: .15s; }
+@keyframes cp-entra { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
+
+/* ---------- retratos ---------- */
+#start.capa #avatares { position: absolute; left: 48px; bottom: 40px; display: flex; gap: 10px; z-index: 3; }
+#start.capa .av-card { position: relative; width: 78px; height: 78px; padding: 0; gap: 0; border: 0; border-radius: 0; display: block; overflow: visible;
+  background: linear-gradient(160deg, rgba(255, 255, 255, .1), rgba(255, 255, 255, .02)); cursor: pointer; color: var(--texto);
+  clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px); transition: transform .18s, background .18s; }
+#start.capa .av-card::after { content: ""; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .18); transition: box-shadow .18s; }
+#start.capa .cp-rosto { position: absolute; inset: 0; overflow: hidden; }
+#start.capa .av-card svg { position: absolute; left: -22%; top: -8%; width: 144%; max-width: none; height: auto; border-radius: 0; background: none; filter: grayscale(.55) brightness(.8); transition: filter .18s; }
+#start.capa .av-card .av-foto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; transform: none; filter: grayscale(.55) brightness(.8); transition: filter .18s; } /* retrato já vem da cintura pra cima (avatar.js) */
+#start.capa .av-card:hover .av-foto, #start.capa .av-card.on .av-foto { filter: none; }
+#start.capa .av-card b { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 4px 4px; font: 800 10px Inter, sans-serif; letter-spacing: .12em; text-transform: uppercase; text-align: center; color: #fff;
+  background: linear-gradient(0deg, rgba(10, 8, 20, .9), transparent); opacity: 0; transition: opacity .18s; display: block; }
+#start.capa .av-card:hover { transform: translateY(-3px); background: rgba(255, 255, 255, .14); }
+#start.capa .av-card:hover svg { filter: none; }
+#start.capa .av-card:hover b, #start.capa .av-card.on b { opacity: 1; }
+#start.capa .av-card.on { transform: translateY(-6px); background: linear-gradient(160deg, color-mix(in srgb, var(--tom) 55%, transparent), color-mix(in srgb, var(--tom) 12%, transparent)); }
+#start.capa .av-card.on::after { box-shadow: inset 0 0 0 2px var(--tom); }
+#start.capa .av-card.on svg { filter: none; }
+#start.capa .av-card:focus-visible { outline: none; }
+#start.capa .av-card:focus-visible::after { box-shadow: inset 0 0 0 2px #fff; }
+
+/* ---------- JOGAR ---------- */
+#start.capa #play { position: absolute; right: 48px; bottom: 40px; margin: 0; z-index: 3; padding: 18px 72px 16px; border-radius: 0; box-shadow: none;
+  font: 400 36px/1 Anton, Impact, sans-serif; letter-spacing: .14em; color: var(--tinta); background: var(--tom);
+  clip-path: polygon(18px 0, 100% 0, calc(100% - 18px) 100%, 0 100%); transition: background .4s, transform .15s, filter .15s; }
+#start.capa #play:hover { transform: translateY(-2px); filter: brightness(1.08); }
+#start.capa #play:active { transform: translateY(1px); }
+#start.capa .cp-dica { position: absolute; right: 56px; bottom: 14px; z-index: 3; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--apagado); opacity: 0; transition: opacity .5s; }
+#start.capa.pronto .cp-dica { opacity: 1; }
+
+/* ---------- créditos ---------- */
+#start.capa .credits { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; padding: 0 0 4px; z-index: 1; text-align: center; font-size: 10px; color: rgba(167, 159, 187, .55); pointer-events: none; }
+#start.capa.pronto .credits { display: none; } /* pronto: os créditos ficam no painel de controles */
+#cp-painel .cp-creditos { margin-top: 18px; font-size: 11px; line-height: 1.5; color: var(--apagado); }
+
+/* ---------- painel de controles ---------- */
+#cp-painel { position: absolute; inset: 0; z-index: 10; display: grid; place-items: center; padding: 16px; background: rgba(8, 6, 14, .7); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+#cp-painel .cp-painel-in { width: min(640px, 100%); max-height: calc(100% - 32px); overflow-y: auto; padding: 28px 32px 24px; background: #17121f; border-top: 3px solid var(--tom); text-align: left; }
+#cp-painel h2 { margin-bottom: 18px; font: 400 28px Anton, Impact, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: #fff; }
+#cp-painel .cp-fecha { margin-top: 22px; font: 800 12px Inter, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--tinta); background: var(--tom); border: 0; padding: 12px 26px; cursor: pointer; }
+#cp-painel .keys-touch { max-width: none; }
+
+/* ---------- telas menores ---------- */
+@media (max-width: 1100px) {
+  #start.capa .cp-ficha { width: min(400px, 40vw); }
+  #start.capa .cp-bio { font-size: 14px; }
+  #start.capa .av-card { width: 64px; height: 64px; }
+  #start.capa #play { padding: 16px 52px 14px; font-size: 30px; }
+  #start.capa.pronto .credits { display: none; }
+}
+/* celular em pé: personagem em cima, ficha embaixo, retratos e JOGAR no rodapé */
+@media (max-width: 700px) {
+  #start.capa .cp-topo .logo { font-size: clamp(56px, 18vw, 96px); }
+  #start.capa .cp-topo .sub { font-size: 10px; letter-spacing: .2em; }
+  #start.capa.pronto .cp-topo { left: 16px; top: calc(env(safe-area-inset-top) + 14px); }
+  #start.capa.pronto .cp-topo .logo { font-size: 30px; }
+  #start.capa.pronto .cp-topo .sub { display: none; }
+  #cp-controles { right: 16px; top: calc(env(safe-area-inset-top) + 14px); padding: 8px 12px; font-size: 10px; }
+  #start.capa .cp-veu { background:
+    radial-gradient(ellipse 60% 34% at 50% 30%, color-mix(in srgb, var(--tom) 36%, transparent), transparent 72%),
+    linear-gradient(0deg, rgba(10, 8, 20, .97) 0%, rgba(10, 8, 20, .9) 42%, rgba(10, 8, 20, .35) 70%, rgba(10, 8, 20, .6) 100%); }
+  #start.capa .cp-eco { left: 0; top: 30%; font-size: 34vw; }
+  #start.capa #cp-3d { left: 0; top: 52px; width: 100vw; height: 46vh; }
+  #start.capa .cp-ficha { left: 16px; right: 16px; top: auto; bottom: 182px; transform: none; width: auto; }
+  #start.capa .esc-t { margin-bottom: 10px; font-size: 10px; }
+  #start.capa .cp-papel { font-size: 10px; padding: 4px 8px; }
+  #start.capa .cp-nome { margin-top: 6px; font-size: 46px; }
+  #start.capa .cp-nome span, #start.capa .cp-nome small { display: inline; }
+  #start.capa .cp-nome small { margin-left: 8px; font-size: .46em; }
+  #start.capa .cp-nome small:first-child { margin: 0 8px 0 0; }
+  #start.capa .cp-bio { margin-top: 8px; font-size: 13px; line-height: 1.4; }
+  #start.capa .cp-dados { display: none; }
+  #start.capa #avatares { left: 16px; right: 16px; bottom: 92px; gap: 6px; }
+  #start.capa .av-card { flex: 1; width: auto; height: auto; aspect-ratio: 1; }
+  #start.capa .av-card .av-foto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; transform: none; filter: grayscale(.55) brightness(.8); transition: filter .18s; } /* retrato já vem da cintura pra cima (avatar.js) */
+#start.capa .av-card:hover .av-foto, #start.capa .av-card.on .av-foto { filter: none; }
+#start.capa .av-card b { display: none; }
+  #start.capa #play { left: 16px; right: 16px; bottom: calc(env(safe-area-inset-bottom) + 20px); padding: 16px 0 14px; font-size: 28px; }
+  #start.capa .cp-dica { display: none; }
+  #start.capa .credits { display: none; }
+  #cp-painel .cp-painel-in { padding: 22px 20px 18px; }
+}
+/* celular deitado: pouca altura, tudo mais compacto */
+@media (max-height: 520px) and (min-width: 701px) {
+  #start.capa { overflow: hidden; }
+  #start.capa.pronto .cp-topo { left: 20px; top: 12px; }
+  #start.capa.pronto .cp-topo .logo { font-size: 26px; }
+  #start.capa.pronto .cp-topo .sub { display: none; }
+  #start.capa .cp-topo .logo { font-size: 64px; }
+  #cp-controles { right: 20px; top: 12px; padding: 7px 12px; font-size: 10px; }
+  #start.capa #cp-3d { left: 36vw; top: 0; width: 46vw; height: 100vh; }
+  #start.capa .cp-eco { left: 34vw; font-size: 26vw; }
+  #start.capa .cp-ficha { left: 20px; top: 52px; transform: none; width: 38vw; }
+  #start.capa .esc-t { display: none; }
+  #start.capa .cp-nome { font-size: 40px; margin-top: 6px; }
+  #start.capa .cp-bio { margin-top: 8px; font-size: 12px; line-height: 1.35; }
+  #start.capa .cp-dados { display: none; }
+  #start.capa #avatares { left: 20px; bottom: 14px; gap: 6px; }
+  #start.capa .av-card { width: 48px; height: 48px; }
+  #start.capa .av-card .av-foto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; transform: none; filter: grayscale(.55) brightness(.8); transition: filter .18s; } /* retrato já vem da cintura pra cima (avatar.js) */
+#start.capa .av-card:hover .av-foto, #start.capa .av-card.on .av-foto { filter: none; }
+#start.capa .av-card b { display: none; }
+  #start.capa #play { right: 20px; bottom: 14px; padding: 12px 34px 10px; font-size: 24px; }
+  #start.capa .cp-dica, #start.capa .credits { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #start.capa .cp-topo, #start.capa .cp-topo .logo, #start.capa.cp-troca * { transition: none !important; animation: none !important; }
+}

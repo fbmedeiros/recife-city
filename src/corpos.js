@@ -6,11 +6,14 @@
 // O que os módulos penduram depois no boneco (pandeiro, véu) continua visível, preso na junta de caixa.
 // A roupa é uma malha só por pessoa, com uma cor por região do corpo (tronco, braço, antebraço, quadril/coxa,
 // canela, pé), ligada ou desligada conforme o visual (camisa, regata, manga, vestido, calça, bermuda, saia, chinelo).
+// O corpo é de gente normal (roupas.js: afinado, e cada pessoa magra, normal ou com barriguinha), com estampa na
+// parte de cima (florida, listras, chita), saia comprida, chinelo de dedo, sandália e sapato.
 // ?semgentereal desliga.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkel } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { acessorios, tintaPele, jogadorMesh } from './protagonista.js';
+import { acessorios, tintaPele, jogadorMesh, cabeloCrespo, frenteDoRosto } from './protagonista.js';
+import { prepararCorpo, tDoVertice, porteNaMalha, uniformsEstampa, ligaEstampa, EST_VERT, EST_VERT_MAIN, EST_FRAG, fazerSaia, fazerSolas } from './roupas.js';
 // peças penduradas no tronco e na cabeça: se o número muda (um módulo pôs chapéu, véu...), recopia os acessórios
 const nPecas = (u) => (u.upper?.children.length || 0) + (u.head?.children.length || 0) * 1000;
 
@@ -26,16 +29,28 @@ export function marcarAndar(u, speed) {
 }
 export function registrarPessoa(g) { if (!DESLIGADO && !g.userData.look?.player) PESSOAS.add(g); }
 
-// regiões da roupa pelo osso principal do vértice
-const REGIOES = [/^(spine_0[123]|clavicle_[lr])$/, /^upperarm_[lr]$/, /^lowerarm_[lr]$/, /^(pelvis|thigh_[lr])$/, /^calf_[lr]$/, /^(foot_[lr]|ball_[lr])$/];
+// regiões da roupa pelo osso principal do vértice e, no braço e na coxa, pela altura no osso (manga curta, short):
+// 0 tronco, 1 braço de cima, 2 braço de baixo, 3 antebraço, 4 quadril e coxa de cima, 5 coxa de baixo, 6 canela,
+// 7 pé; 8 = fora (mão, pescoço, cabeça). As 4 primeiras são "de cima" (recebem a estampa)
+const NREG = 9, FORA = 8;
+function regiaoDe(nome, t) {
+  if (/^(spine_0[123]|clavicle_[lr])$/.test(nome)) return 0;
+  if (/^upperarm_/.test(nome)) return t < 0.5 ? 1 : 2;
+  if (/^lowerarm_/.test(nome)) return 3;
+  if (nome === 'pelvis') return 4;
+  if (/^thigh_/.test(nome)) return t < 0.42 ? 4 : 5;
+  if (/^calf_/.test(nome)) return 6;
+  if (/^(foot|ball)_/.test(nome)) return 7;
+  return -1;
+}
 const BASE = {
   m: { corpo: 'Superhero_Male_FullBody.gltf', altura: 1.74, cabelos: { curto: 'Hair_SimpleParted.gltf', raspado: 'Hair_Buzzed.gltf', barba: 'Hair_Beard.gltf' } },
   f: { corpo: 'Superhero_Female_FullBody.gltf', altura: 1.64, cabelos: { longo: 'Hair_Long.gltf', coque: 'Hair_Buns.gltf', raspado: 'Hair_BuzzedFemale.gltf' } },
 };
 // estilo de cabelo do boneco de caixas → cabelo do kit
 const CABELO = {
-  m: { short: 'curto', buzz: 'raspado', curly: 'curto', afro: 'curto', careca: null, long: 'curto', longo: 'curto', bun: 'curto', rabo: 'curto', trancas: 'curto' },
-  f: { long: 'longo', longo: 'longo', bun: 'coque', rabo: 'longo', trancas: 'coque', afro: 'coque', curly: 'longo', short: 'raspado', buzz: 'raspado', careca: null },
+  m: { short: 'curto', buzz: 'raspado', curly: 'cacheado', afro: 'black', careca: null, long: 'curto', longo: 'curto', bun: 'curto', rabo: 'curto', trancas: 'trancas' },
+  f: { long: 'longo', longo: 'longo', bun: 'coque', rabo: 'longo', trancas: 'trancas', afro: 'black', curly: 'longo', short: 'raspado', buzz: 'raspado', careca: null },
 };
 
 const loader = new GLTFLoader().setPath('/personagens/');
@@ -54,17 +69,53 @@ function texTrama() {
 }
 function materialRoupa() {
   const m = new THREE.MeshStandardMaterial({ map: texTrama(), roughness: 0.9, side: THREE.DoubleSide });
-  m.userData.cores = { value: Array.from({ length: 7 }, () => new THREE.Vector4(0, 0, 0, 0)) }; // 6 = fora das regiões (mão, pescoço): nunca vestido
+  m.userData.cores = { value: Array.from({ length: NREG }, () => new THREE.Vector4(0, 0, 0, 0)) }; // a última = fora das regiões: nunca vestida
   m.onBeforeCompile = (sh) => {
     sh.uniforms.cores = m.userData.cores;
+    if (m.userData.est) Object.assign(sh.uniforms, m.userData.est);
     // cada vértice sabe se a região dele está vestida; o valor é interpolado no triângulo e a barra corta em 0,5, que
     // passa pelo meio das arestas: linha quase reta em vez da escadinha de triângulos inteiros
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float regiao; attribute float regiaoT; uniform vec4 cores[7]; varying vec4 vRoupa; varying vec4 vCorT;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoupa = cores[int(regiao + 0.5)]; vCorT = cores[int(regiaoT + 0.5)];');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vRoupa; varying vec4 vCorT;')
-      .replace('#include <map_fragment>', '#include <map_fragment>\n  { if (vRoupa.a < 0.5) discard; diffuseColor.rgb *= vCorT.a > 0.5 ? vCorT.rgb : vRoupa.rgb / vRoupa.a; }'); // cor do triângulo (camisa x bermuda: linha firme); na barra, a da peça vizinha
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float regiao; attribute float regiaoT; uniform vec4 cores[9]; varying vec4 vRoupa; varying vec4 vCorT; varying float vRegT;\n' + EST_VERT).replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoupa = cores[int(regiao + 0.5)]; vCorT = cores[int(regiaoT + 0.5)]; vRegT = regiaoT;\n' + EST_VERT_MAIN);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vRoupa; varying vec4 vCorT; varying float vRegT;\n' + EST_FRAG)
+      // cor do triângulo (camisa x bermuda: linha firme); na barra, a da peça vizinha; estampa só na parte de cima
+      .replace('#include <map_fragment>', '#include <map_fragment>\n  { if (vRoupa.a < 0.5) discard; diffuseColor.rgb *= vCorT.a > 0.5 ? vCorT.rgb : vRoupa.rgb / vRoupa.a; diffuseColor.rgb = estampa(diffuseColor.rgb, vRegT < 3.5 ? 1.0 : 0.0); }');
   };
-  m.customProgramCacheKey = () => 'roupa-regioes';
+  m.customProgramCacheKey = () => 'roupa-regioes-est';
   return m;
+}
+// saia/vestido: cor lisa e, no vestido, a mesma estampa da parte de cima
+function materialSaia(E) {
+  const m = new THREE.MeshStandardMaterial({ map: texTrama(), roughness: 0.9, side: THREE.DoubleSide });
+  m.userData.est = uniformsEstampa(E);
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, m.userData.est);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + EST_VERT).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + EST_VERT_MAIN);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + EST_FRAG).replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb = estampa(diffuseColor.rgb, 1.0);');
+  };
+  m.customProgramCacheKey = () => 'saia-est';
+  return m;
+}
+
+// o osso principal muda aos saltos de um vértice para o outro (pesos do modelo) e a barra saía com cara de rasgada:
+// cada vértice fica com a região mais comum entre ele e os vizinhos (voto da maioria, algumas voltas; os vértices
+// repetidos na costura da textura são soldados pela posição)
+function suavizaRegioes(pos, idx, reg, voltas = 4) {
+  const id = new Int32Array(pos.count), mapa = new Map(); let n = 0;
+  for (let v = 0; v < pos.count; v++) { const k = `${Math.round(pos.getX(v) * 1e4)},${Math.round(pos.getY(v) * 1e4)},${Math.round(pos.getZ(v) * 1e4)}`; let i = mapa.get(k); if (i === undefined) { i = n++; mapa.set(k, i); } id[v] = i; }
+  const viz = Array.from({ length: n }, () => new Set());
+  for (let t = 0; t < idx.length; t += 3) for (let q = 0; q < 3; q++) { const a = id[idx[t + q]], b = id[idx[t + (q + 1) % 3]]; if (a !== b) { viz[a].add(b); viz[b].add(a); } }
+  let r = new Int8Array(n); for (let v = 0; v < pos.count; v++) r[id[v]] = reg[v];
+  const conta = new Int16Array(NREG + 1);
+  for (let k = 0; k < voltas; k++) {
+    const r2 = r.slice();
+    for (let i = 0; i < n; i++) {
+      conta.fill(0); conta[r[i] + 1] += 2; for (const j of viz[i]) conta[r[j] + 1]++;
+      let best = r[i] + 1; for (let c = 0; c <= NREG; c++) if (conta[c] > conta[best]) best = c;
+      r2[i] = best - 1;
+    }
+    r = r2;
+  }
+  for (let v = 0; v < pos.count; v++) reg[v] = r[id[v]];
 }
 
 // monta o modelo de um sexo: corpo, cabelos (presos nos ossos do corpo), roupa por região e a pose de referência
@@ -87,13 +138,13 @@ async function montarModelo(k, anims) {
       for (const mt of [m.material].flat()) if (mt.transparent) mt.alphaTest = 0.4;
     });
   });
+  // corpo de gente normal (roupas.js): afina e grava os morphs magro e barriga, que a roupa herda
+  const E = prepararCorpo(body, k);
   // roupa: triângulos do corpo com a região do osso principal (malha sem índice, região constante no triângulo)
   const g = body.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, bones = body.skeleton.bones;
   const regV = new Int8Array(si.count);
-  for (let v = 0; v < si.count; v++) {
-    let b = 0, w = -1; for (let q = 0; q < 4; q++) { const ww = sw.getComponent(v, q); if (ww > w) { w = ww; b = si.getComponent(v, q); } }
-    regV[v] = REGIOES.findIndex((re) => re.test(bones[b].name));
-  }
+  for (let v = 0; v < si.count; v++) regV[v] = regiaoDe(E.nomes[E.dom[v]], tDoVertice(E, v));
+  suavizaRegioes(g.attributes.position, g.index.array, regV);
   const idx = g.index.array, keep = [], regT = [], regCorpo = new Int8Array(idx.length / 3).fill(-1);
   for (let t = 0; t < idx.length; t += 3) {
     const r = [regV[idx[t]], regV[idx[t + 1]], regV[idx[t + 2]]].filter((x) => x >= 0);
@@ -105,13 +156,31 @@ async function montarModelo(k, anims) {
     keep.forEach((t, j) => arr.set(at.array.subarray(t * 3 * n, t * 3 * n + 3 * n), j * 3 * n));
     out.setAttribute(nome, new THREE.BufferAttribute(arr, n, at.normalized));
   }
+  // morphs (magro, barriga) acompanham a roupa
+  if (ni.morphAttributes.position) {
+    out.morphAttributes.position = ni.morphAttributes.position.map((at) => { const arr = new Float32Array(keep.length * 9); keep.forEach((t, j) => arr.set(at.array.subarray(t * 9, t * 9 + 9), j * 9)); return new THREE.BufferAttribute(arr, 3); });
+    out.morphTargetsRelative = true;
+  }
   const reg = new Float32Array(keep.length * 3);
-  keep.forEach((t, j) => { for (let q = 0; q < 3; q++) { const r = regV[idx[t * 3 + q]]; reg[j * 3 + q] = r >= 0 ? r : 6; } });
+  keep.forEach((t, j) => { for (let q = 0; q < 3; q++) { const r = regV[idx[t * 3 + q]]; reg[j * 3 + q] = r >= 0 ? r : FORA; } });
   out.setAttribute('regiao', new THREE.BufferAttribute(reg, 1));
   const regTri = new Float32Array(keep.length * 3); regT.forEach((r, j) => regTri.fill(r, j * 3, j * 3 + 3));
   out.setAttribute('regiaoT', new THREE.BufferAttribute(regTri, 1));
   const p = out.attributes.position, nr = out.attributes.normal;
-  for (let v = 0; v < p.count; v++) { const d = regT[(v / 3) | 0] === 5 ? 0.01 : 0.013; p.setXYZ(v, p.getX(v) + nr.getX(v) * d, p.getY(v) + nr.getY(v) * d, p.getZ(v) + nr.getZ(v) * d); }
+  // folga por vértice (metros → unidades do modelo): camisa folgada, mais solta na cintura; bermuda/calça abrindo
+  // até o joelho (boca larga); pé justo
+  const esc = B.altura / E.H, folga = (vo) => {
+    const n = E.nomes[E.dom[vo]], t = tDoVertice(E, vo), r = regV[vo];
+    if (r === 0) return n === 'spine_01' ? 0.026 : n === 'spine_02' ? 0.022 : 0.018;
+    if (r === 1 || r === 2) return 0.018;
+    if (r === 3) return 0.015;
+    if (r === 4) return n === 'pelvis' ? 0.022 : 0.022 + 0.02 * t;
+    if (r === 5) return 0.022 + 0.04 * t;
+    if (r === 6) return 0.024;
+    if (r === 7) return 0.01;
+    return 0.013;
+  };
+  keep.forEach((tri, j) => { for (let q = 0; q < 3; q++) { const v = j * 3 + q, d = folga(idx[tri * 3 + q]) / esc; p.setXYZ(v, p.getX(v) + nr.getX(v) * d, p.getY(v) + nr.getY(v) * d, p.getZ(v) + nr.getZ(v) * d); } });
   const roupa = new THREE.SkinnedMesh(out, materialRoupa()); roupa.name = 'roupa';
   roupa.bind(body.skeleton, body.bindMatrix); roupa.frustumCulled = false; roupa.castShadow = false; roupa.receiveShadow = true;
   body.parent.add(roupa);
@@ -127,33 +196,17 @@ async function montarModelo(k, anims) {
     let b = 0, w = -1; for (let q = 0; q < 4; q++) { const ww = sw.getComponent(i, q); if (ww > w) { w = ww; b = si.getComponent(i, q); } }
     if (b === iHead) cabeca.expandByPoint(body.getVertexPosition(i, v3).applyMatrix4(body.matrixWorld));
   }
-  // saia/vestido: tronco de cone da cintura até o joelho, abrindo embaixo, todo preso ao osso do quadril (a perna
-  // anda por dentro). Medido no corpo em descanso: cintura = topo dos vértices do quadril, joelho = topo da canela
-  {
-    const iPel = bones.findIndex((b) => b.name === 'pelvis'), dom = (i) => { let b = 0, w = -1; for (let q = 0; q < 4; q++) { const ww = sw.getComponent(i, q); if (ww > w) { w = ww; b = si.getComponent(i, q); } } return b; };
-    const quad = new THREE.Box3(), coxa = new THREE.Box3(); let joelho = -Infinity;
-    for (let i = 0; i < si.count; i++) {
-      const b = dom(i), n = bones[b].name;
-      if (b === iPel) quad.expandByPoint(body.getVertexPosition(i, v3).applyMatrix4(body.matrixWorld));
-      else if (/^thigh_/.test(n)) coxa.expandByPoint(body.getVertexPosition(i, v3).applyMatrix4(body.matrixWorld));
-      else if (/^calf_/.test(n)) joelho = Math.max(joelho, body.getVertexPosition(i, v3).applyMatrix4(body.matrixWorld).y);
-    }
-    const topo = quad.max.y - 0.02, base = joelho + 0.03, h = topo - base;
-    const cx = (quad.min.x + quad.max.x) / 2, cz = (quad.min.z + quad.max.z) / 2;
-    const rx = (Math.max(quad.max.x, coxa.max.x) - Math.min(quad.min.x, coxa.min.x)) / 2 + 0.025, rz = (quad.max.z - quad.min.z) / 2 + 0.06;
-    const cil = new THREE.CylinderGeometry(1, 1.7, h, 24, 3, true).toNonIndexed(); // abre bastante embaixo: a coxa anda e dança por dentro
-    const inv = new THREE.Matrix4().copy(body.matrixWorld).invert(), P = cil.attributes.position, N = cil.attributes.normal;
-    for (let i = 0; i < P.count; i++) {
-      v3.set(P.getX(i) * rx + cx, P.getY(i) + base + h / 2, P.getZ(i) * rz + cz).applyMatrix4(inv); P.setXYZ(i, v3.x, v3.y, v3.z);
-      v3.set(N.getX(i), N.getY(i), N.getZ(i)).transformDirection(inv); N.setXYZ(i, v3.x, v3.y, v3.z);
-    }
-    const n = P.count, sIdx = new Uint16Array(n * 4), sWt = new Float32Array(n * 4);
-    for (let i = 0; i < n; i++) { sIdx[i * 4] = iPel; sWt[i * 4] = 1; }
-    cil.setAttribute('skinIndex', new THREE.BufferAttribute(sIdx, 4)); cil.setAttribute('skinWeight', new THREE.BufferAttribute(sWt, 4));
-    const saia = new THREE.SkinnedMesh(cil, new THREE.MeshStandardMaterial({ map: texTrama(), roughness: 0.9, side: THREE.DoubleSide }));
-    saia.name = 'saia'; saia.bind(body.skeleton, body.bindMatrix); saia.frustumCulled = false; saia.castShadow = saia.receiveShadow = true; saia.visible = false;
-    body.parent.add(saia);
+  // crespos (o kit só tem liso): cacheado e black power feitos à mão, presos no osso da cabeça (protagonista.js)
+  { const fr = frenteDoRosto(raiz, cabeca); for (const tipo of k === 'm' ? ['cacheado', 'black', 'trancas'] : ['black', 'trancas']) cabeloCrespo(tipo, cabeca, fr, bones[iHead]).visible = false; }
+  // saia/vestido (cone preso no quadril; a comprida vai até o tornozelo) e chinelo, sandália e solas dos calçados,
+  // presos nos ossos do pé (roupas.js). Cada pessoa liga o que veste
+  body.skeleton.update();
+  for (const [nome, longa] of [['saia', false], ['saiaLonga', true]]) {
+    const sa = new THREE.SkinnedMesh(fazerSaia(body, longa), materialSaia(E));
+    sa.name = nome; sa.bind(body.skeleton, body.bindMatrix); sa.frustumCulled = false; sa.castShadow = sa.receiveShadow = true; sa.visible = false;
+    body.parent.add(sa);
   }
+  for (const tipo of ['chinelo', 'sandalia', 'tenis', 'sapato']) for (const m of fazerSolas(body, tipo)) m.visible = false;
   // pose de referência = primeiro quadro de "parado" (braço caído, perna reta), que corresponde ao boneco em descanso
   const bindLocal = {}; for (const b of bones) bindLocal[b.name] = b.quaternion.clone(); // mão aberta (o aceno abre os dedos)
   const mixer = new THREE.AnimationMixer(raiz), idle = anims.animations.find((a) => a.name === 'Idle_Loop');
@@ -171,7 +224,8 @@ async function montarModelo(k, anims) {
     ['upperarm_' + ladoL, ['upper', 'armL']], ['lowerarm_' + ladoL, ['upper', 'armL', 'elbowL']],
     ['upperarm_' + ladoR, ['upper', 'armR']], ['lowerarm_' + ladoR, ['upper', 'armR', 'elbowR']],
   ];
-  return { k, raiz, refLocal, refWorld, ossoRest, bindLocal, ladoR, cabeca, MAPA, escala: raiz.scale.x,
+  const dedos = Object.keys(bindLocal).filter((n) => /^(index|middle|ring|pinky|thumb)_0[123]_[lr]$/.test(n));
+  return { k, raiz, E, dedos, refLocal, refWorld, ossoRest, bindLocal, ladoR, cabeca, MAPA, escala: raiz.scale.x,
     corte: { idxCorpo: idx.slice(), regCorpo, regRoupa: Int8Array.from(regT), regVR: Int8Array.from(reg), nV: si.count, cache: new Map() } };
 }
 
@@ -189,6 +243,7 @@ function partilha(src) {
   const g = new THREE.BufferGeometry();
   for (const [n, a] of Object.entries(src.attributes)) g.setAttribute(n, a);
   if (src.index) g.setIndex(src.index);
+  if (src.morphAttributes.position) { g.morphAttributes.position = src.morphAttributes.position; g.morphTargetsRelative = src.morphTargetsRelative; }
   g.boundingBox = src.boundingBox; g.boundingSphere = src.boundingSphere;
   return g;
 }
@@ -215,14 +270,16 @@ function cortes(M, mask) {
 
 function novoCorpo(M) {
   const raiz = cloneSkel(M.raiz);
-  const I = { k: M.k, M, raiz, bones: {}, cabelos: {}, dono: null, acess: [] };
+  const I = { k: M.k, M, raiz, bones: {}, cabelos: {}, solas: {}, dono: null, acess: [] };
   raiz.traverse((o) => {
     if (o.isBone) I.bones[o.name] = o;
+    if (o.isMesh && o.name.startsWith('sola:')) { const t = o.name.slice(5); o.material = o.material.clone(); (I.solas[t] ||= []).push(o); return; }
+    if (o.isMesh && !o.isSkinnedMesh && o.name.startsWith('cabelo:')) { o.material = o.material.clone(); I.cabelos[o.name.slice(7)] = o; return; } // crespo (preso no osso)
     if (!o.isSkinnedMesh) return;
     o.frustumCulled = false;
-    if (o.name === 'corpo') { o.material = o.material.clone(); o.geometry = partilha(o.geometry); I.corpo = o; }
-    else if (o.name === 'roupa') { const m = materialRoupa(); o.material = m; o.geometry = partilha(o.geometry); I.roupa = m; I.roupaM = o; }
-    else if (o.name === 'saia') { o.material = o.material.clone(); I.saia = o; }
+    if (o.name === 'corpo') { o.material = o.material.clone(); o.geometry = partilha(o.geometry); o.updateMorphTargets(); I.corpo = o; }
+    else if (o.name === 'roupa') { const m = materialRoupa(); m.userData.est = uniformsEstampa(M.E); o.material = m; o.geometry = partilha(o.geometry); o.updateMorphTargets(); I.roupa = m; I.roupaM = o; }
+    else if (o.name === 'saia' || o.name === 'saiaLonga') { const m = materialSaia(M.E); o.material = m; I[o.name] = o; }
     else if (o.name.startsWith('cabelo:')) { o.material = [o.material].flat().map((x) => x.clone()); if (o.material.length === 1) o.material = o.material[0]; I.cabelos[o.name.slice(7)] = o; }
   });
   I.ossoRest = M.ossoRest; I.cabeca = M.cabeca;
@@ -235,28 +292,41 @@ const _c = new THREE.Color();
 function vestir(I, look, g) {
   // pele no tom do boneco (tintaPele, protagonista.js: razão entre o tom e a média da textura)
   tintaPele(look.pele, I.corpo.material.color);
-  // roupa por região: 0 tronco, 1 braço, 2 antebraço, 3 quadril/coxa, 4 canela, 5 pé
+  // roupa por região (regiaoDe): 0 tronco, 1-2 braço (cima, baixo), 3 antebraço, 4 quadril e coxa de cima,
+  // 5 coxa de baixo, 6 canela, 7 pé
   const C = I.roupa.userData.cores.value, set = (i, cor) => { if (cor) { _c.set(cor); C[i].set(_c.r, _c.g, _c.b, 1); } else C[i].set(0, 0, 0, 0); }; // sem roupa = zero: a cor interpolada até a barra fica pré-multiplicada
-  const top = look.top, bot = look.bottom;
-  set(0, look.camisa);
-  set(1, top === 'regata' || top === 'vestido' ? null : look.camisa);
-  set(2, look.longSleeve || top === 'manga' ? look.camisa : null);
-  // vestido e saia: a saia de verdade (cone da cintura ao joelho) e a coxa de fora por baixo
-  const saia = bot === 'vestido' ? look.camisa : bot === 'saia' ? look.saia : null;
-  if (I.saia) { I.saia.visible = !!saia; if (saia) I.saia.material.color.set(saia); }
-  set(3, saia ? null : look.calca);
-  set(4, bot === 'calca' ? look.calca : null);
-  set(5, look.sapato);
-  let mask = 0; for (let i = 0; i < 6; i++) if (C[i].w > 0) mask |= 1 << i;
+  for (let i = 0; i < NREG; i++) C[i].set(0, 0, 0, 0);
+  const top = look.top, bot = look.bottom, cam = look.camisa;
+  const manga = top === 'manga' || look.longSleeve, curta = !manga && top !== 'regata' && top !== 'vestido';
+  set(0, cam); set(1, manga || curta ? cam : null); set(2, manga ? cam : null); set(3, manga ? cam : null);
+  // estampa (florida, listras, chita; camisa de time = listras nas cores do time) e carcela da camisa de botão
+  ligaEstampa(I.roupa.userData.est, look.estampa || (top === 'time' ? 'listras' : null), look.cor2, top === 'botao');
+  // vestido e saia: a saia de verdade (cone; a comprida até o tornozelo) e a perna de fora por baixo
+  const saia = bot === 'vestido' ? cam : bot === 'saia' ? look.saia : null, longa = !!saia && bot === 'saia' && !!look.saiaLonga;
+  for (const [S, on] of [[I.saia, !!saia && !longa], [I.saiaLonga, longa]]) {
+    if (!S) continue; S.visible = on;
+    if (on) { S.material.color.set(saia); ligaEstampa(S.material.userData.est, bot === 'vestido' ? look.estampa : null, look.cor2); }
+  }
+  if (!saia) { set(4, look.calca); if (bot === 'calca' || bot === 'bermuda') set(5, look.calca); if (bot === 'calca') set(6, look.calca); }
+  // pés: tênis e sapato pintam o pé e ganham sola; chinelo e sandália deixam o pé de fora
+  const pes = look.pes || (look.sapato ? 'tenis' : 'chinelo');
+  // (o calçado é uma casca em volta do pé, na cor do sapato, com o pé pintado da mesma cor por dentro)
+  if (pes === 'tenis' || pes === 'sapato') set(7, look.sapato || '#f2f2f0');
+  for (const [t, ms] of Object.entries(I.solas)) for (const m of ms) {
+    m.visible = t === pes; if (!m.visible) continue;
+    if (t === 'chinelo') m.material.color.set(look.corPes || '#1d5fa8');
+    else if (m.userData.calcado) m.material.color.set(look.sapato || '#f2f2f0');
+  }
+  let mask = 0; for (let i = 0; i < NREG - 1; i++) if (C[i].w > 0) mask |= 1 << i;
   const ct = cortes(I.M, mask);
   I.corpo.geometry.setIndex(ct.corpo); I.roupaM.geometry.setIndex(ct.roupa); I.roupaM.visible = mask !== 0;
-  // porte: o corpo do kit é de "super-herói"; cada pessoa sorteia magro, médio ou forte (braço e coxa mais finos,
-  // tronco um pouco mais estreito). Idoso fica médio
-  const h = ((g.id * 2654435761) >>> 0) % 100, fem = I.k === 'f';
-  I.porte = look.tipo === 'idoso' ? 0.88 : h < (fem ? 50 : 40) ? 0.8 : h < (fem ? 90 : 80) ? 0.88 : 1;
+  // porte: gente normal (o corpo já vem afinado); cada pessoa sorteia magro, normal ou com barriguinha (morphs)
+  const h = ((g.id * 2654435761) >>> 0) % 100, fem = I.k === 'f', idoso = look.tipo === 'idoso';
+  I.porte = idoso ? (h < 10 ? 'magro' : h < 55 ? 'normal' : 'barriga') : h < (fem ? 35 : 30) ? 'magro' : h < (fem ? 80 : 72) ? 'normal' : 'barriga';
+  porteNaMalha(I.corpo, I.porte); porteNaMalha(I.roupaM, I.porte);
   // parado, um terço do povo fica de conversa (gesticula) em vez de só esperar
   I.parado = ((g.id * 40503) >>> 0) % 100 < 35 && I.acoes.Idle_Talking_Loop ? 'Idle_Talking_Loop' : 'Idle_Loop';
-  const e = I.M.escala, t = 0.86 + 0.14 * I.porte;
+  const e = I.M.escala, t = I.porte === 'barriga' ? 1.03 : 1;
   I.raiz.scale.set(e * t, e, e * t);
   // cabelo
   const estilo = CABELO[I.k][look.cabelo] ?? null;
@@ -300,7 +370,7 @@ const _gq = new THREE.Quaternion(), _d = new THREE.Quaternion(), _pq = new THREE
 // braço e coxa mais finos na espessura (o osso cresce em y); mão e pé voltam ao tamanho
 const MEMBROS = ['upperarm_l', 'upperarm_r', 'thigh_l', 'thigh_r'], PONTAS = ['hand_l', 'hand_r', 'foot_l', 'foot_r'];
 function aplicarPorte(I) {
-  const k = I.porte || 1;
+  const k = 1; // o porte agora é na malha (morphs magro/barriga, roupas.js); os ossos ficam no tamanho
   for (const n of MEMBROS) I.bones[n]?.scale.set(k, 1, k);
   for (const n of PONTAS) I.bones[n]?.scale.set(1 / k, 1, 1 / k);
 }
@@ -350,6 +420,8 @@ function posar(g, I, dt) {
     b.quaternion.copy(_pq.invert().multiply(_w));
     b.updateMatrixWorld(true);
   }
+  // mão solta: as animações fecham em punho; os dedos vão boa parte do caminho até a mão aberta do modelo
+  for (const n of M.dedos) { const b = I.bones[n]; if (b) { b.quaternion.slerp(M.bindLocal[n], 0.65); } }
   olhar(g, I, dt);
 }
 

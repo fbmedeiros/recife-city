@@ -129,7 +129,7 @@ const CHURCHES = {
 const NEOCLASSIC = {
   'Teatro Santa Isabel': { wall: '#f3eee4', trim: '#ffffff', h: 15, columns: 6 },
   'Palácio do Campo das Princesas': { wall: '#f1ede2', trim: '#c9c2b2', h: 14, columns: 4 },
-  'Estação Ferroviária Central (Capibaribe)': { wall: '#e8c165', trim: '#f8f4ea', h: 12, columns: 0 },
+  'Estação Ferroviária Central (Capibaribe)': { wall: '#e8c165', trim: '#f8f4ea', h: 12, columns: 0, fachada: { portas: 3, letreiro: 'ESTAÇÃO CENTRAL', vitral: true }, galpao: true },
   'Escola de Referencia em Ensino Medio Ginasio Pernambucano (Aurora)': { wall: '#f0e1b0', trim: '#f8f4ea', h: 13, columns: 4 },
   'Palácio da Justiça': { wall: '#efe9dd', trim: '#f8f6f0', h: 18, columns: 6, dome: true },
   'Faculdade de Direito do Recife - UFPE': { wall: '#eadfc4', trim: '#fbf8f0', h: 17, columns: 6, dome: true },
@@ -141,6 +141,8 @@ const NEOCLASSIC = {
   // prédios históricos que eram caixas genéricas
   'Câmara Municipal do Recife': { wall: '#efe6d2', trim: '#ffffff', h: 13, columns: 4 },
   'Convento do Carmo': { wall: '#f4f0e6', trim: '#a39b8b', h: 12, columns: 0 },
+  // o teatro mais antigo do Recife (1839–1842): fachada neoclássica rente à Rua do Apolo, sem pórtico que avance na rua
+  'Cine-Teatro Apolo': { wall: '#f1e2bd', trim: '#fbf8f0', h: 12, columns: 0, fachada: { portas: 3, letreiro: 'TEATRO APOLO', frontao: 2.8 }, rua: 'Rua do Apolo' },
 };
 // mercados públicos de ferro (o mesmo desenho do Mercado de São José, que serviu de modelo para os outros)
 const MARKETS = ['Mercado de São José', 'Mercado da Encruzilhada', 'Mercado da Madalena', 'Mercado de Afogados', 'Mercado do Cordeiro', 'Mercado de Areias', 'Mercado de Casa Amarela'];
@@ -253,6 +255,14 @@ export function buildClassics(group, data, named, env) {
     }
     return n - roadDist(ex, ez) * 0.15;
   };
+  // fachada virada pra uma rua com nome (o lado do contorno mais perto dela), mesmo que seja o lado comprido
+  const viradoPraRua = (ring, rua) => {
+    const o = obb(ring), pts = data.roads.filter((r) => r.n === rua).flatMap((r) => r.p); if (!pts.length) return place(ring);
+    const vx = -o.uz, vz = o.ux, opts = [[o.ux, o.uz, o.len, o.wid], [-o.ux, -o.uz, o.len, o.wid], [vx, vz, o.wid, o.len], [-vx, -vz, o.wid, o.len]];
+    let best = null;
+    for (const [dx, dz, len, wid] of opts) { const fx = o.cx + dx * len / 2, fz = o.cz + dz * len / 2; const d = Math.min(...pts.map(([x, z]) => Math.hypot(x - fx, z - fz))); if (!best || d < best.d) best = { d, dx, dz, len, wid }; }
+    return { ...o, len: best.len, wid: best.wid, rot: Math.atan2(best.dx, best.dz) };
+  };
   const place = (ring) => {
     const o = obb(ring);
     const f = openness(o, 1) >= openness(o, -1) ? 1 : -1;
@@ -318,7 +328,7 @@ export function buildClassics(group, data, named, env) {
     const floors = Math.max(1, Math.round(H / 5.5)), fh = H / floors;
     const windows = (len, put) => { for (let a = -len / 2 + 2.5; a <= len / 2 - 2.5; a += 3.6) for (let f = 0; f < floors; f++) put(a, f * fh + fh * 0.48); };
     windows(L, (a, y) => { for (const sx of [-1, 1]) { k.box(trim, 0.2, 3.0, 1.7, sx * (W / 2 + 0.05), y, a); k.box(glass, 0.22, 2.5, 1.2, sx * (W / 2 + 0.07), y, a); k.box(trim, 0.4, 0.3, 2.0, sx * (W / 2 + 0.1), y + 1.7, a); } });
-    windows(W, (a, y) => { if (Math.abs(a) < W * 0.3 && st.columns) return; for (const sz of [-1, 1]) { k.box(trim, 1.7, 3.0, 0.2, a, y, sz * (L / 2 + 0.05)); k.box(glass, 1.2, 2.5, 0.22, a, y, sz * (L / 2 + 0.07)); } });
+    windows(W, (a, y) => { if (Math.abs(a) < W * 0.3 && st.columns) return; for (const sz of [-1, 1]) { if (st.fachada && sz > 0 && Math.abs(a) < corpoCentral(W) / 2 + 1.2) continue; k.box(trim, 1.7, 3.0, 0.2, a, y, sz * (L / 2 + 0.05)); k.box(glass, 1.2, 2.5, 0.22, a, y, sz * (L / 2 + 0.07)); } });
     if (st.columns) {
       const pw = W * 0.55, z = L / 2 + 2.6, ch = H * 0.82;
       k.box(trim, pw + 1, 0.9, 5.4, 0, 0.45, L / 2 + 2.6);
@@ -330,6 +340,8 @@ export function buildClassics(group, data, named, env) {
       k.add(trim, prism(pw + 1.2, 3.2), [1, 1, 4.6], [0, ch + 1.3, z - 1.9]);
       k.box(dark, 2.2, 3.6, 0.3, 0, 2.7, L / 2 + 0.05);
     }
+    if (st.fachada) fachadaNeo(k, W, L, H, st, wall, trim);
+    if (st.galpao) galpaoFerro(k, W, L, H);
     if (st.dome) {
       const r = Math.min(W, L) * 0.22;
       k.add(wall, new THREE.CylinderGeometry(r, r, 4, 24), [1, 1, 1], [0, H + 2, 0]);
@@ -338,6 +350,56 @@ export function buildClassics(group, data, named, env) {
       k.add(trim, new THREE.CylinderGeometry(0.9, 0.9, 2.2, 10), [1, 1, 1], [0, H + 4 + r * 0.94 + 1.1, 0]);
     }
     return k;
+  }
+
+  // ---------- fachada de frente (rente à parede, sem avançar na rua): corpo central mais alto com frontão, pilastras,
+  // portas em arco, letreiro na platibanda e, se pedir, o vitral redondo (rosácea) no frontão
+  // largura do corpo central: em fachada estreita ele ocupa mais da frente, pra caber as três portas
+  const corpoCentral = (W) => (W < 22 ? W * 0.62 : Math.min(W * 0.4, 16));
+  function fachadaNeo(k, W, L, H, st, wall, trim) {
+    const F = st.fachada, z = L / 2, cw = corpoCentral(W), ch = H + 2.6;
+    k.box(wall, cw, ch, 1.0, 0, ch / 2, z + 0.5);                                   // corpo central avançado 1 m
+    k.box(trim, cw + 0.8, 0.7, 1.4, 0, ch - 0.1, z + 0.6);                          // cornija do corpo central
+    k.add(trim, prism(cw + 1.2, F.frontao ?? 3.4), [1, 1, 1.2], [0, ch + 0.25, z - 0.1]); // frontão triangular
+    // pilastras na fachada inteira e nos cantos do corpo central
+    const np = Math.max(2, Math.round(W / 5));
+    for (let i = 0; i <= np; i++) { const x = -W / 2 + 0.4 + ((W - 0.8) * i) / np; if (Math.abs(x) < cw / 2 + 0.5) continue; k.box(trim, 0.7, H - 1.4, 0.3, x, H / 2 - 0.1, z + 0.15); }
+    for (const sx of [-1, 1]) k.box(trim, 0.9, ch - 1.2, 0.4, sx * (cw / 2 - 0.45), ch / 2 - 0.3, z + 1.15);
+    // portas em arco no térreo do corpo central
+    const n = Math.max(1, Math.min(F.portas || 3, Math.floor((cw - 1.5) / 2.3))), pw = 1.6, gap = Math.min(3.4, (cw - 1.5) / n), arc = new THREE.Shape();
+    arc.moveTo(-pw / 2, 0); arc.lineTo(-pw / 2, 2.6); arc.absarc(0, 2.6, pw / 2, Math.PI, 0, true); arc.lineTo(pw / 2, 0); arc.closePath();
+    const arcGeo = new THREE.ExtrudeGeometry(arc, { depth: 0.12, bevelEnabled: false });
+    for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * gap; k.add(dark, arcGeo, [1, 1, 1], [x, 0.6, z + 1.0]); k.box(trim, pw + 0.5, 0.35, 0.2, x, 0.45, z + 1.08); }
+    // janelas em arco no andar de cima do corpo central
+    if (H > 9) for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * gap; k.add(mat('#2f3a40', { roughness: 0.2, metalness: 0.5 }), arcGeo, [0.75, 0.8, 1], [x, H * 0.55, z + 1.0]); k.box(trim, pw * 0.75 + 0.4, 0.3, 0.3, x, H * 0.55 - 0.1, z + 1.1); }
+    if (F.letreiro) {
+      const c = document.createElement('canvas'); c.width = 1024; c.height = 128; const g = c.getContext('2d');
+      g.fillStyle = st.trim; g.fillRect(0, 0, 1024, 128); g.fillStyle = F.cor || '#3a3027'; g.font = 'bold 76px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      let s = 76; while (g.measureText(F.letreiro).width > 980 && s > 30) { s -= 4; g.font = `bold ${s}px Georgia, serif`; }
+      g.fillText(F.letreiro, 512, 68);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+      k.add(new THREE.MeshStandardMaterial({ map: t, roughness: 0.7 }), new THREE.PlaneGeometry(cw - 1.2, (cw - 1.2) / 8), [1, 1, 1], [0, ch - 1.4, z + 1.03]);
+    }
+    if (F.vitral) {
+      const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), cores = ['#c8102e', '#f2b705', '#1d5fa8', '#2a9d58', '#8338ec', '#f28c28'];
+      for (let i = 0; i < 12; i++) { g.fillStyle = cores[i % cores.length]; g.beginPath(); g.moveTo(128, 128); g.arc(128, 128, 124, (i / 12) * Math.PI * 2, ((i + 1) / 12) * Math.PI * 2); g.fill(); }
+      g.strokeStyle = '#2a241c'; g.lineWidth = 8; for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; g.beginPath(); g.moveTo(128, 128); g.lineTo(128 + Math.cos(a) * 124, 128 + Math.sin(a) * 124); g.stroke(); }
+      g.beginPath(); g.arc(128, 128, 40, 0, 7); g.fillStyle = '#f6efd8'; g.fill(); g.stroke(); g.beginPath(); g.arc(128, 128, 122, 0, 7); g.stroke();
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+      k.add(new THREE.MeshStandardMaterial({ map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: 0.25, roughness: 0.3 }), new THREE.CircleGeometry(1.5, 32), [1, 1, 1], [0, ch + 1.35, z + 1.1]);
+      k.add(trim, new THREE.TorusGeometry(1.55, 0.18, 6, 32), [1, 1, 1], [0, ch + 1.35, z + 1.1]);
+    }
+  }
+
+  // ---------- galpão de ferro da gare: telhado de duas águas em chapa escura sobre treliça, com lanternim de vidro
+  // correndo na cumeeira (a estação de 1888 é exemplar da arquitetura do ferro)
+  function galpaoFerro(k, W, L, H) {
+    const ferro = mat('#3c4448', { roughness: 0.55, metalness: 0.5 }), vidro = mat('#9fb8c0', { roughness: 0.15, metalness: 0.3, transparent: true, opacity: 0.8 });
+    const gw = W * 0.86, gl = L * 0.7, z0 = -L / 2 + 1 + gl / 2, gh = Math.min(7, gw * 0.22);
+    k.add(ferro, prism(gw, gh), [1, 1, gl], [0, H + 0.6, z0 - gl / 2]);                     // duas águas
+    k.add(ferro, prism(gw * 0.22, 1.4), [1, 1, gl], [0, H + 0.6 + gh + 1.3, z0 - gl / 2]);  // telhadinho do lanternim
+    for (const sx of [-1, 1]) k.box(vidro, 0.15, 1.3, gl, sx * gw * 0.1, H + 0.6 + gh + 0.6, z0); // faixas de vidro do lanternim
+    for (let i = 0; i <= 8; i++) { const zz = z0 - gl / 2 + (gl * i) / 8; k.box(ferro, gw + 0.3, 0.35, 0.3, 0, H + 0.75, zz); } // tirantes das tesouras
   }
 
   // ---------- Mercado de São José: estrutura de ferro verde, paredes brancas e lanternim no telhado
@@ -393,7 +455,7 @@ export function buildClassics(group, data, named, env) {
   }
   for (const [name, st] of Object.entries(NEOCLASSIC)) {
     const list = named[name] || data.buildings.filter((b) => b.n === name);
-    for (const b of list) { const o = place(ringOf(b)); neoclassic(o, st).build(group, o.cx, o.cz, o.rot); }
+    for (const b of list) { const o = st.rua ? viradoPraRua(ringOf(b), st.rua) : place(ringOf(b)); neoclassic(o, st).build(group, o.cx, o.cz, o.rot); }
   }
   for (const name of MARKETS) for (const b of named[name] || data.buildings.filter((q) => q.n === name)) { const o = place(ringOf(b)); market(o).build(group, o.cx, o.cz, Math.atan2(o.ux, o.uz)); }
   for (const name of FORTS) for (const b of named[name] || []) fort(ringOf(b), group);

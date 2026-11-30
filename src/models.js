@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { registrarPessoa, marcarAndar } from './corpos.js';
+import { texEstampa } from './roupas.js';
 
 const box = new THREE.BoxGeometry(1, 1, 1);
 const mats = new Map();
@@ -575,6 +576,23 @@ function stripedMat(colors, vertical = false) {
   return stripeMats.get(key);
 }
 
+// segunda cor da estampa (flor, listra)
+const EST2 = ['#e63946', '#ffd23f', '#f4f4f2', '#1d3557', '#ff6bd6', '#2a9d8f', '#f86624', '#111111'];
+// tecido estampado do boneco de caixas: a cor de fundo com as flores (ou listras) da estampa por cima, pequena
+const estMats = new Map();
+function estampaMat(base, tipo, cor2) {
+  const key = base + tipo + cor2;
+  if (!estMats.has(key)) {
+    const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+    x.fillStyle = base; x.fillRect(0, 0, 64, 64);
+    if (tipo === 'listras') { x.fillStyle = cor2; for (let i = 0; i < 64; i += 10) x.fillRect(0, i, 64, 5); }
+    else x.drawImage(texEstampa(tipo, cor2).image, 0, 0, 64, 64);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    estMats.set(key, new THREE.MeshStandardMaterial({ map: t, roughness: 0.8 }));
+  }
+  return estMats.get(key);
+}
+
 // Pessoa. Sem opções, sorteia um recifense comum: homem, mulher ou idoso; camisa, regata, camisa de time (Sport,
 // Náutico, Santa Cruz) ou moletom; calça, bermuda, saia ou vestido; tênis ou chinelo de dedo; cabelo de vários tipos.
 // Quem passa roupa (uniforme, frevo, flanelinha…) fica com ela: o sorteio só preenche o que não veio.
@@ -589,16 +607,24 @@ export function makePerson(opts = {}) {
   const fem = tipo === 'mulher' || (tipo === 'idoso' && (opts.fem ?? Math.random() < 0.5));
   const skin = mat(opts.skin || pick(SKIN), { roughness: 0.55 });
   // parte de cima
-  const top = opts.top || (opts.stripes || opts.shirt || fixed ? 'camisa' : opts.longSleeve ? 'manga' : roll({ camisa: 46, regata: 20, time: 14, ...(opts.longSleeve === false ? {} : { manga: 10 }), ...(fem ? { vestido: 14 } : {}) }));
+  // camisa (camiseta), regata, camisa de time, camisa de botão, bata (blusa folgada), moletom ou vestido; lisa,
+  // florida, de listras ou de chita (florão de festa). Recife quente: muito chinelo, camisa de time e florida
+  const top = opts.top || (opts.stripes || opts.shirt || fixed ? 'camisa' : opts.longSleeve ? 'manga' : roll({ camisa: 30, regata: 16, time: 16, botao: 12, ...(opts.longSleeve === false ? {} : { manga: 5 }), ...(fem ? { vestido: 18, bata: 10 } : {}) }));
   const time = top === 'time' ? (opts.time != null ? TIMES[opts.time] : pick(TIMES)) : null; // opts.time: 0 Sport, 1 Náutico, 2 Santa Cruz
-  const shirt = opts.stripes ? stripedMat(opts.stripes) : time ? stripedMat(time.filter((c) => c !== 'v'), time.includes('v')) : cloth(opts.shirt || pick(SHIRT));
+  const estampa = opts.estampa !== undefined ? opts.estampa : opts.stripes || opts.shirt || fixed || !/^(camisa|botao|bata|vestido)$/.test(top) ? null : roll({ lisa: 58, florida: 26, chita: 8, listras: 8 });
+  const est = estampa === 'lisa' ? null : estampa;
+  const cor2 = opts.cor2 || (time ? time.filter((c) => c !== 'v')[1] : est ? pick(EST2) : null);
+  const shirt = opts.stripes ? stripedMat(opts.stripes) : time ? stripedMat(time.filter((c) => c !== 'v'), time.includes('v')) : est ? estampaMat(opts.shirt || pick(SHIRT), est, cor2) : cloth(opts.shirt || pick(SHIRT));
   // parte de baixo
-  const bottom = top === 'vestido' ? 'vestido' : opts.bottom || (opts.pants || fixed ? 'calca' : roll({ calca: 40, bermuda: 40, ...(fem ? { saia: 22 } : {}) }));
+  const bottom = top === 'vestido' ? 'vestido' : opts.bottom || (opts.pants || fixed ? 'calca' : roll({ calca: 32, bermuda: 38, short: fem ? 16 : 10, ...(fem ? { saia: 20 } : {}) }));
+  const saiaLonga = bottom === 'saia' && (opts.saiaLonga ?? Math.random() < 0.35); // saia comprida, de maracatu
   const pc = opts.pants || pick(PANTS);
   const pants = cloth(pc, opts.jeans ?? (/^#(2b3e5c|3b5b84|34495e)$/.test(pc)));
   const longSleeve = top === 'manga' || (opts.longSleeve ?? false);
-  const chinelo = !opts.shoes && !fixed && !opts.helmet && Math.random() < (bottom === 'calca' ? 0.12 : 0.45);
-  const shoeM = mat(opts.shoes || pick(SHOES), { roughness: 0.55 }), soleM = mat('#ecebe6', { roughness: 0.8 });
+  // pés: tênis, chinelo de dedo, sandália ou sapato
+  const pes = opts.pes || (opts.shoes || fixed || opts.helmet ? 'tenis' : roll(bottom === 'calca' ? { tenis: 52, chinelo: 16, sapato: tipo === 'idoso' ? 34 : 18, ...(fem ? { sandalia: 14 } : {}) } : { tenis: 30, chinelo: 56, ...(fem ? { sandalia: 18 } : {}), sapato: tipo === 'idoso' ? 10 : 2 }));
+  const chinelo = pes === 'chinelo' || pes === 'sandalia', corPes = pes === 'sandalia' ? '#6b4423' : pick(CHINELO);
+  const shoeM = mat(opts.shoes || (pes === 'sapato' ? pick(['#2a1a10', '#4a2c17', '#111111', '#5a3a1e']) : pick(SHOES)), { roughness: pes === 'sapato' ? 0.4 : 0.55 }), soleM = mat(pes === 'sapato' ? '#2a1a10' : '#ecebe6', { roughness: 0.8 });
   const mesh = (geo, m, y = 0, shadow = true) => { const x = new THREE.Mesh(geo, m); x.position.y = y; x.castShadow = shadow; return x; };
   // membro de dois segmentos: pivô de cima (quadril/ombro) com o de baixo (joelho/cotovelo) pendurado
   const limb = (parent, x, y, g1, m1, len, g2, m2, end) => {
@@ -611,7 +637,7 @@ export function makePerson(opts = {}) {
   };
   const foot = () => {
     if (chinelo) { // chinelo de dedo: pé de fora, sola colorida fininha e a tira
-      const sm = mat(pick(CHINELO), { roughness: 0.7 });
+      const sm = mat(corPes, { roughness: 0.7 });
       const ft = mesh(footGeo, skin, 0, false); ft.position.set(0, -0.392, 0.04);
       const so = mesh(flipSoleGeo, sm, 0, false); so.position.set(0, -0.422, 0.045);
       const st = mesh(strapGeo, sm, 0, false); st.position.set(0, -0.395, 0.08);
@@ -623,8 +649,9 @@ export function makePerson(opts = {}) {
   };
   const hand = () => { const h = mesh(handGeo, skin, -0.26, false); return [h]; };
   // pernas: calça cobre tudo; bermuda deixa a canela de fora; saia e vestido deixam a perna de fora
-  const dress = top === 'vestido' ? cloth(opts.shirt || pick(['#e63946', '#f4a261', '#2a9d8f', '#ffd166', '#f4f4f2', '#8338ec', '#ff006e', '#3a86ff'])) : null;
-  const thighM = bottom === 'calca' || bottom === 'bermuda' ? pants : skin, shinM = bottom === 'calca' ? pants : skin;
+  const corVest = opts.shirt || pick(['#e63946', '#f4a261', '#2a9d8f', '#ffd166', '#f4f4f2', '#8338ec', '#ff006e', '#3a86ff', '#9ad1d4', '#ffb4a2']);
+  const dress = top === 'vestido' ? (est ? estampaMat(corVest, est, cor2) : cloth(corVest)) : null;
+  const thighM = bottom === 'calca' || bottom === 'bermuda' || bottom === 'short' ? pants : skin, shinM = bottom === 'calca' ? pants : skin;
   const [legL, kneeL] = limb(g, -0.095, 0.92, thighGeo, thighM, 0.44, shinGeo, shinM, foot());
   const [legR, kneeR] = limb(g, 0.095, 0.92, thighGeo, thighM, 0.44, shinGeo, shinM, foot());
   const skirtM = bottom === 'vestido' ? dress : bottom === 'saia' ? cloth(pick(['#1f1f22', '#2b3e5c', '#5b4a3a', '#c1121f', '#cfc6b6', '#6c757d'])) : null;
@@ -672,8 +699,8 @@ export function makePerson(opts = {}) {
   const hex = (m) => '#' + m.color.getHexString();
   const sh = opts.stripes ? [opts.stripes].flat()[0] : time ? time.filter((c) => c !== 'v')[0] : hex(shirt);
   g.userData.look = {
-    fem, tipo, pele: hex(skin), top, bottom, longSleeve, camisa: dress ? hex(dress) : sh, calca: hex(pants), saia: skirtM ? hex(skirtM) : null,
-    sapato: chinelo ? null : hex(shoeM), cabelo: opts.helmet || opts.hat ? (opts.hat ? 'buzz' : 'careca') : hairK, corCabelo: hairC, player: fixed,
+    fem, tipo, pele: hex(skin), top, bottom, longSleeve, camisa: dress ? hex(dress) : sh, calca: hex(pants), saia: skirtM ? hex(skirtM) : null, saiaLonga,
+    estampa: est, cor2, pes, corPes, sapato: chinelo ? null : hex(shoeM), cabelo: opts.helmet || opts.hat ? (opts.hat ? 'buzz' : 'careca') : hairK, corCabelo: hairC, player: fixed,
   };
   const caixas = [], acess = [];
   const marca = (o, l) => o.traverse((q) => { if (q.isMesh) l.push(q); });

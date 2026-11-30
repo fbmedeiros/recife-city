@@ -11,6 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/src/style.css" />
+  <link rel="stylesheet" href="/src/capa.css" />
 </head>
 <body>
   <canvas id="game"></canvas>
@@ -46,17 +47,35 @@
     <div class="map-help"><span class="k-only">Clique para se teletransportar · <b>M</b> fecha</span><span class="t-only">Toque num lugar pra ir pra lá</span></div>
   </div>
 
-  <div id="start">
+  <div id="start" class="capa">
     <!-- intro enquanto carrega: fotos do próprio jogo com curiosidades do Recife -->
     <div id="intro" aria-hidden="true"><div class="slide"></div><div class="slide"></div><div class="intro-cap"><div class="ic-t"></div><div class="ic-s"></div></div></div>
-    <div class="start-inner">
-      <div class="logo">HELLCIFE</div>
-      <div class="sub">Da Boa Vista a Boa Viagem · protótipo</div>
+    <!-- capa (src/capa.js + src/capa.css): logo, carregamento e, quando fica pronto, a escolha de personagem -->
+    <div class="cp-veu" aria-hidden="true"></div>
+    <div class="cp-eco" aria-hidden="true"></div>
+    <canvas id="cp-3d" aria-hidden="true"></canvas>
+    <header class="cp-topo"><div class="logo">HELLCIFE</div><div class="sub">Da Boa Vista a Boa Viagem</div></header>
+    <button id="cp-controles" type="button">Controles</button>
+    <div class="cp-carrega">
       <div id="loading">Carregando o Recife…</div>
       <div id="loadbar"><i></i></div>
-      <div id="escolha" class="hidden"><div class="esc-t">Escolhe teu personagem</div><div id="avatares"></div></div>
-      <button id="play" class="hidden">JOGAR</button>
-      <div class="keys-touch">
+    </div>
+    <div id="escolha" class="hidden">
+      <section class="cp-ficha" aria-live="polite">
+        <div class="esc-t">Escolhe teu personagem</div>
+        <div class="cp-papel"></div>
+        <h1 class="cp-nome"></h1>
+        <p class="cp-bio"></p>
+        <dl class="cp-dados"></dl>
+      </section>
+      <div id="avatares" role="listbox" aria-label="Personagens"></div>
+    </div>
+    <button id="play" class="hidden">JOGAR</button>
+    <div class="cp-dica k-only">Enter joga · ← → troca</div>
+    <div id="cp-painel" class="hidden" role="dialog" aria-label="Controles">
+      <div class="cp-painel-in">
+        <h2>Controles</h2>
+        <div class="keys-touch">
         <div><b>Lado esquerdo</b> arraste para andar / dirigir</div>
         <div><b>Lado direito</b> arraste para girar a câmera</div>
         <div><b>🚗</b> entrar, roubar ou sair do carro</div>
@@ -65,7 +84,7 @@
         <div><b>★</b> roubar carro, atropelar ou bater na viatura chama a PM</div>
         <div class="rotate">Melhor com o celular deitado 📲</div>
       </div>
-      <div class="keys">
+        <div class="keys">
         <div><b>WASD / setas</b> andar / dirigir</div><div><b>Mouse</b> câmera</div>
         <div><b>Shift</b> correr</div><div><b>Espaço</b> pular (no carro: freio de mão)</div>
         <div><b>F</b> carro · barco no Marco Zero</div><div><b>H</b> buzina · <b>B</b> compra do ambulante no sinal</div>
@@ -75,8 +94,11 @@
         <div><b>U</b> mudo (liga / desliga o som) · <b>K</b> foto</div><div></div>
         <div style="grid-column: span 2"><b>★</b> roubar carro, atropelar ou bater na viatura chama a PM</div>
       </div>
-      <div class="credits">Mapa © colaboradores do OpenStreetMap (ODbL) e Microsoft Building Footprints (ODbL) · Altura dos prédios: GHSL, Comissão Europeia (CC BY 4.0)</div>
+        <p class="cp-creditos">Mapa © colaboradores do OpenStreetMap (ODbL) e Microsoft Building Footprints (ODbL) · Altura dos prédios: GHSL, Comissão Europeia (CC BY 4.0) · Personagens: Quaternius (CC0)</p>
+        <button class="cp-fecha" type="button">Fechar</button>
+      </div>
     </div>
+    <div class="credits">Mapa © colaboradores do OpenStreetMap (ODbL) e Microsoft Building Footprints (ODbL) · Altura dos prédios: GHSL, Comissão Europeia (CC BY 4.0)</div>
   </div>
 
   <script type="module" src="/src/intro.js"></script>

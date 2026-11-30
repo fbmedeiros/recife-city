@@ -26,6 +26,8 @@ const POOL = [
   { k: 'capoeira', n: 1, txt: 'Assiste a roda de capoeira no Marco Zero', premio: 15 },
   { k: 'forro', n: 1, txt: 'Curte o forró no Mercado da Boa Vista', premio: 15 },
   { k: 'pipa', n: 1, txt: 'Apara uma pipa no morro', premio: 20 },
+  { k: 'sinuca', n: 1, txt: 'Ganha a aposta da sinuca num boteco', premio: 20 },
+  { k: 'pechincha', n: 1, txt: 'Pechincha uma peça no Mercado de São José', premio: 15 },
   { k: 'alfaia', n: 1, txt: 'Toca alfaia num ensaio de maracatu', premio: 20 },
   { k: 'jangada', n: 1, txt: 'Vai de jangada até as piscinas naturais', premio: 25 },
   { k: 'repente', n: 1, txt: 'Vence uma peleja de repente', premio: 20 },

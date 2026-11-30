@@ -335,6 +335,8 @@ O script abre o jogo num Chrome sem janela (perfil novo, save vazio) e joga um p
 - pede uma pipa emprestada numa comunidade e, puxando e dando linha, segura ela 20 s acima de 35 m;
 - pega uma alfaia num ensaio de maracatu, bate todas as notas (algumas um pouco atrasadas) e confere o resultado;
 - paga o passeio de jangada, veleja até a boia das piscinas naturais com um piloto que bordeja contra o vento, volta e confere que o tubarão não atacou;
+- paga a aposta da sinuca num boteco e limpa a mesa com um robô que mira bola por caçapa;
+- pechincha uma peça no Mercado de São José oferecendo o mínimo até ela aceitar, confere a lembrança guardada e que Dona Zefinha se zanga com oferta de R$ 5;
 - liga o toró com alagamento;
 - passa pelo álbum, pelas oito abas do celular, pelo bloco de frevo e pelo som ambiente;
 - para num sinal vermelho, espera o ambulante e compra;
@@ -855,14 +857,23 @@ Seis personagens do Recife, com nomes e histórias inventados:
 | Personagem | Quem é |
 |---|---|
 | Biu do Frevo | Passista desde menino, sobe ladeira de Olinda sem perder o passo. Pele negra, cabelo raspado e barba. |
-| Dandara do Maracatu | Batuqueira do baque virado. Pele negra, tranças presas no coque. |
+| Dandara do Maracatu | Batuqueira do baque virado. Pele negra, tranças. |
 | Galego da Orla | Mora em Boa Viagem, vive vermelho do sol e jura que viu o tubarão. Pele clara, cabelo loiro. |
 | Júlia de Casa Amarela | Faz corrida de app e conhece todo atalho (e todo buraco). Pele morena, cabelo longo. |
 | Kaê do Passinho | Dança brega-funk em qualquer calçada, cabelo platinado ("nevou"). Pele parda. |
 | Seu Severino | Aposentado, rei do dominó da praça. Cabelo e barba grisalhos. |
 
 **Onde escolher:**
-- **Tela de início:** os seis aparecem acima do JOGAR, com retrato desenhado (SVG feito com as cores de cada um); a história do escolhido aparece embaixo.
+- **Capa do jogo** (`src/capa.js` + `src/capa.css`, tela de seleção no estilo dos jogos de "escolha de agente"):
+  - **Carregando:** só o logo grande no meio, a barra e as fotos com curiosidades (intro.js).
+  - **Pronto:** o logo sobe para o canto e a tela vira a escolha. No meio, o personagem de verdade em 3D (o mesmo corpo do jogo, `carregarCorpo`), entra dançando e acalma em "parado", girando devagar (arrastar gira), com luz de contorno e véu na cor dele e o nome gigante vazado atrás.
+  - **Ficha à esquerda:** papel e bairro, nome grande, a história, bairro, manha e uma frase. Papel, bairro, manha, frase e cor ficam em `FICHA` (capa.js); nome e história continuam em avatar.js.
+  - **Embaixo:** os retratos (SVG). **À direita:** o JOGAR na cor do personagem.
+  - **Teclado:** ← → trocam e Enter joga.
+  - **Controles e créditos:** saíram da capa e ficam no botão **Controles** (Esc fecha).
+  - **Telas pequenas:** no celular em pé, o personagem fica em cima, a ficha embaixo, os retratos numa fileira e o JOGAR largo no rodapé; no celular deitado, tudo mais compacto.
+  - **Retratos:** os retratos de baixo são renderizados do próprio corpo (`retratosRenderizados`, avatar.js), da cintura pra cima, com luz de frente no rosto.
+  - **Depois do JOGAR:** o 3D da capa é desligado (renderer e geometrias liberados). Os seis corpos são carregados uma vez cada (o primeiro na hora, os outros em segundo plano).
 - **Celular:** na aba **Serviços**, "Personagem: …", cada toque passa pro próximo.
 
 A escolha fica salva (`save.avatar`, padrão Biu). Cada personagem tem seu corpo (masculino ou feminino), tom de pele, cabelo e cor de cabelo, barba ou não, e roupa (regata, bermuda e tênis nas cores dele). O corte da barbearia vale por cima do cabelo do personagem, e trocar de personagem zera o corte. Boné, óculos e camisa da loja continuam valendo.
@@ -983,6 +994,36 @@ Na beira d'água de Boa Viagem, uns 400 m ao norte do Parque Dona Lindu, fica a 
 Também conta:
 - troféu "Jangadeiro";
 - desafio do dia "Vai de jangada até as piscinas naturais";
+- entrada na agenda.
+
+## Sinuca no boteco (`src/sinuca.js`)
+Na calçada de um bar (os POIs de bar, tirando clube, restaurante e hotel), a pé, **B** entra pra mesa de sinuca do fundo. Seu Zé desafia: aposta de **R$ 10**. Se você encaçapar as **7 bolas em até 14 tacadas**, leva **R$ 30**.
+
+A mesa é desenhada em 2D, vista de cima: pano verde, 6 caçapas e bolas numeradas.
+- **Física:** choque elástico entre bolas, tabelas que devolvem 80% da velocidade, atrito no pano.
+- **Falta:** a branca caindo conta uma tacada a mais e ela volta pra marca.
+- **Mirar:** arrasta pra trás a partir da mesa e solta, como estilingue (mouse ou toque). Ou **A/D** gira a mira, **W/S** muda a força e **Espaço** bate. A linha tracejada mostra a mira, e o taco recua com a força.
+- **Sair:** **Esc** ou "Sair" no meio perde a aposta.
+
+Um robô que mira cada bola numa caçapa (bola fantasma) limpa a mesa em todas as 40 partidas simuladas, então dá pra fazer.
+
+Também conta:
+- troféu "Limpa-mesa";
+- desafio do dia "Ganha a aposta da sinuca".
+
+## Pechincha no Mercado de São José (`src/pechincha.js`)
+A pé, perto do Mercado de São José, **B** abre a banca de artesanato de Dona Zefinha. Ela mostra uma peça que você ainda não tem: bonequinho de barro, xilogravura de cordel, rede de varanda, garrafinha de areia colorida ou bolsa de palha. Cada uma tem preço de tabela e um mínimo escondido, de 60% a 75% da tabela.
+- **Oferecer:** escolhe a oferta com **− / + R$ 5** (ou **←/→**) e manda com "Oferecer" (ou **Enter**).
+- **Quando ela fecha:** se a oferta passa do que ela pede, fecha. Se está acima do mínimo e a menos de 8% do pedido, também fecha.
+- **Contraproposta:** oferta razoável faz ela baixar uns 65% da diferença (custa 1 de paciência). Oferta abaixo de 75% do mínimo deixa ela brava (custa 2).
+- **Paciência:** são 4 pontos. Acabou, ela fecha a banca pra você por 90 s.
+
+Oferecer sempre o mínimo fecha negócio em todas as peças e em todos os mínimos possíveis. As peças compradas ficam em `save.lembrancas`.
+
+Também conta:
+- troféu "Pechincheiro", por levar por 70% da tabela ou menos;
+- troféu "Casa de lembrança", por juntar as 5 peças;
+- desafio do dia "Pechincha uma peça";
 - entrada na agenda.
 
 ## Sinos das igrejas (`src/sinos.js`, `audio.sino`)
@@ -1175,6 +1216,19 @@ As fachadas são texturas desenhadas em canvas: uma célula (um vão por um anda
 - **Shopping RioMar e Shopping Recife**: o contorno do OSM extrudado em branco liso, sem janela de prédio. O RioMar tem o bloco de vidro da entrada com palhetas marrons, o "JCPM", o letreiro com as ondas e a cúpula verde; as torres do RioMar Trade Center ganharam altura. O Shopping Recife tem a entrada com letreiro, o totem do disco vermelho, o silo e as casas de máquinas. Os edifícios-garagem ficaram com faixas de vão aberto.
 - **Ponte Estaiada da Via Mangue**: mastro em "A" que vira um fuste só e se abre em duas pontas, com o leque de estais até a pista curva do viaduto.
 - **Av. Agamenon Magalhães**: o canal do meio já vinha do mapa; entram as fileiras de árvores nas duas margens, entre a água e as pistas e fora da ciclovia.
+
+## Estação Central, Teatro Apolo e Torre Malakoff (30/11)
+- **Fachada neoclássica rente (`fachadaNeo` em `classics.js`):** opção `fachada` do gerador neoclássico. Faz o corpo central avançado 1 m e mais alto, com cornija e frontão triangular, pilastras na frente toda, portas em arco no térreo e janelas em arco em cima. O letreiro fica na platibanda e, se pedir, a rosácea de vitral colorido no frontão. Nada avança na rua: serve pra rua estreita. Em fachada estreita (menos de 22 m), o corpo central ocupa 62% da frente pra caber as portas. As janelas genéricas da frente pulam o corpo central.
+- **Galpão de ferro (`galpaoFerro`):** opção `galpao`. Põe telhado de duas águas em chapa escura com tirantes e o lanternim de vidro correndo na cumeeira.
+- **Fachada pra rua certa (`viradoPraRua`):** opção `rua`. A frente vai pro lado do contorno mais perto da rua com esse nome, mesmo que seja o lado comprido; sem ela, vale o lado mais aberto.
+- **Estação Central / Museu do Trem:** ganhou fachada (três portas, "ESTAÇÃO CENTRAL", vitral) e o galpão de ferro com lanternim. A estação de 1888 é exemplar da arquitetura do ferro, e a reforma recente mexeu justamente no lanternim e no vitral da fachada.
+- **Cine-Teatro Apolo:** o teatro mais antigo do Recife (1839–1842) era caixa genérica. Agora é neoclássico creme virado pra Rua do Apolo, com corpo central, frontão, três janelas em arco, portas e "TEATRO APOLO".
+- **Torre Malakoff (`landmarks.js`):** observatório do Arsenal da Marinha (1853–1855, estilo bizantino). Antes era um bloco branco com tambor e cúpula; agora tem:
+  - corpo creme com pilastras de cantaria cinza nos cantos e três cornijas brancas;
+  - janelas em arco nos quatro lados e o relógio com aro de pedra e ponteiros;
+  - terraço com laje, 32 balaústres e corrimão;
+  - observatório octogonal com oito janelas e a cúpula metálica com ponteira;
+  - embaixo, o portão em arco com moldura de cantaria, virado pra Praça do Arsenal.
 
 ## Orla, Pina e centro (`src/orla.js`)
 - **Pátio de São Pedro**: casario colorido de térreos e sobrados em volta da Concatedral de São Pedro dos Clérigos, com mesas de bar e bandeirolas.
@@ -1378,7 +1432,18 @@ Fotos do jogo (Chrome sem janela, câmera livre, 11h30) lado a lado com fotos do
 - **Em pé esperando:** quem está parado com tronco e pernas do boneco sem giro há meio segundo (fila, coral, plateia, vendedor) também usa a animação de verdade, em vez de ficar duro feito manequim. Os braços que o módulo pôs (palma, instrumento, celular) e a cabeça virada continuam copiados. Um terço do povo (sorteado pela pessoa) fica de conversa, gesticulando (`Idle_Talking_Loop`), e o resto respira na espera (`Idle_Loop`). No Marco Zero, 14 dos 16 corpos de perto passaram a se mexer; a CPU foi de ~0,9 para ~1,5 ms por quadro. `genteReal.conversando` conta quantos estão de conversa.
 - **Olham pra você:** quem está parado ou andando (correndo, não) vira a cabeça devagar para o jogador que passa a até 5 m, pela frente (até ~60° para o lado e um pouco para cima ou para baixo), e volta quando ele se afasta. Vale por cima do balanço de cabeça do módulo (o coral continua cantando), mas não quando o módulo já vira bem a cabeça para outro lado. O jogador vem de `jogadorMesh()` (protagonista.js, o último boneco que recebeu `attach`). `genteReal.olhando` conta quantos estão olhando.
 - **Dão tchau:** pouco menos da metade do povo (sorteado pelo id) acena para o jogador depois de 1 s olhando para ele (0,4 s se vem andando): levanta o braço direito de lado, abre a mão e balança por ~2 s, uma vez por encontro (encontro novo depois de 4 s sem ver o jogador). O kit não tem clipe de aceno: a pose é a de um boneco de caixas com o braço erguido, posta nos ossos pelo mesmo caminho do `MAPA`, e os dedos voltam à pose do modelo (mão aberta). Quem está com o braço direito ocupado pelo módulo (coral com o caderno, músico, celular) não acena. `window.genteReal.acenando` / `acenaram` / `quemAcena` (id da pessoa).
-- **Barra da roupa lisa:** a roupa do corpo novo (NPCs em corpos.js e protagonista em protagonista.js) era recortada por triângulos inteiros, e a barra da manga, da regata e da camisa saía em escadinha. Agora cada vértice diz se a peça dele está vestida, o triângulo da borda entra também, e o shader corta onde a interpolação passa de 0,5: a linha atravessa o meio das arestas e fica quase reta. Nos NPCs, a cor continua a do triângulo (camisa × bermuda com linha firme) e, na barra, usa a cor da peça vizinha (pré-multiplicada, sem roupa = zero).
+- **Barra da roupa lisa:** a roupa do corpo novo (NPCs em corpos.js e protagonista em protagonista.js) era recortada por triângulos inteiros, e a barra da manga, da regata e da camisa saía em escadinha. Agora cada vértice diz se a peça dele está vestida, o triângulo da borda entra também, e o shader corta onde a interpolação passa de 0,5: a linha atravessa o meio das arestas e fica quase reta. Nos NPCs, a cor continua a do triângulo (camisa × bermuda com linha firme) e, na barra, usa a cor da peça vizinha (pré-multiplicada, sem roupa = zero). No protagonista, o 0/1 de cada vértice ainda é alisado sobre a malha antes do corte (`alisa` em protagonista.js: média com os vizinhos, 10 voltas, vértices da costura soldados pela posição), porque o osso principal muda aos saltos e a barra da regata saía com cara de rasgada.
+- **Gente normal (roupas.js):** o corpo do kit é de academia. `prepararCorpo` mexe na própria malha em descanso: puxa cada vértice para o eixo do osso dele (no homem, peito e ombro bem mais estreitos, braço e antebraço finos, cintura um pouco mais cheia, sem o "V"; na mulher, braço e ombro finos sem mexer no busto; os pesos de pele misturam os ossos, então a junta não quebra). As animações fecham a mão em punho: os dedos vão 65% do caminho até a mão aberta do modelo (`maosRelaxadas`), no protagonista, nos NPCs e na capa e suaviza o relevo da pele (normal map a 35%), que desenhava músculo. Também grava dois morphs na malha, que a roupa herda: `magro` e `barriga` (barriguinha para a frente, na altura do umbigo). Os NPCs sorteiam magro, normal ou com barriguinha pelo id (idoso puxa para a barriguinha); o protagonista fica normal.
+- **Roupa recifense:**
+  - **Em cima:** regata, camiseta, camisa de botão (com a carcela dos botões na frente), bata (blusa folgada até o quadril) ou vestido.
+  - **Estampa:** lisa, florida (hibisco na segunda cor, com folha), listras ou chita (florão de festa colorido, com contorno). Ela é desenhada no shader pela posição do corpo em descanso: listra na horizontal, flor sem esticar na costura, e acompanha o corpo.
+  - **Embaixo:** bermuda, short, calça ou saia (até o joelho, ou comprida até o tornozelo, a de maracatu); o vestido também é cone preso no quadril.
+  - **Folga:** cada peça sai da pele por osso e altura no osso (`INFLA` em protagonista.js, `folga` em corpos.js). A bermuda abre até o joelho, com a boca larga. A camisa folga mais na cintura e a barra cai solta por cima da bermuda. A camisa de botão tem gola (`fazerGola`).
+  - **Nos pés:** tênis e sapato (calçado com forma: casca de meio elipsoide com bico afinando e calcanhar mais alto, sola e pé pintado na mesma cor por dentro), chinelo de dedo (sola e tiras em V, pé de fora) ou sandália (sola e duas tiras de couro).
+  - **Protagonista:** `outfit.roupa = { top, estampa, bottom, pes, cor2 }`, também aceito em `carregarCorpo(cores.roupa)`.
+  - **NPCs (models.js):** a roupa é sorteada com muito chinelo, camisa de time, florida e vestidinho leve. O `look` ganhou `estampa`, `cor2`, `pes`, `corPes` e `saiaLonga`, e o boneco de caixas de longe usa um tecido estampado pequeno.
+  - **Regiões da roupa dos NPCs:** são 8 (braço e coxa divididos, para manga curta e short), com voto da maioria entre vizinhos para a barra não sair rasgada.
+- **Cabelo crespo:** o kit de personagens só tem cabelo liso, e cacheado e black power viravam o social repartido (um quarto do povo do boneco de caixas tem um desses). Agora `cabeloCrespo(tipo, cabeca, frente, osso)` (protagonista.js) faz os dois: casca de esfera ajustada à caixa da cabeça, cortada na testa, acima da orelha e na nuca, com a superfície ondulada e textura de cachos pintada em canvas, presa no osso `Head`. 'cacheado' fica rente; 'black' é volumoso; 'trancas' é a touca rente mais umas quarenta tranças finas (tubo de 5 lados com gomos, afinando na ponta) caindo dos lados e de trás até o ombro, em duas fileiras. A frente do rosto sai da malha dos olhos (`frenteDoRosto`). NPCs (corpos.js): homem curly → cacheado, afro → black; mulher afro → black (antes coque); tranças → trancas para os dois (antes coque na mulher e social no homem). Protagonista: os cortes curly, afro e tranças da barbearia/avatar agora aparecem (`'@cacheado'`, `'@black'`, `'@trancas'` em `CABELOS`); mulher curly continua no longo.
 - Os módulos não mudam: cada pessoa continua sendo o boneco de `makePerson`, posado pelas juntas (`userData.legL`, `armR`, `upper`, `head`…) e por `animatePerson`. A cada quadro a pose das juntas é copiada para os ossos: coxa, canela, braço, antebraço, tronco e cabeça, com o lado tirado da posição e a pose de referência do primeiro quadro de "parado". Dança, capoeira, dominó, instrumentos e o resto continuam valendo.
 - Só as peças de caixa criadas por `makePerson` somem (`userData.caixas`). O que os módulos penduram depois (pandeiro, véu, moicano) continua visível, preso na junta de caixa. Boné, óculos e sombrinha da pessoa vão para os ossos, como no protagonista.
 - O visual vem de `userData.look`, gravado em `makePerson`:

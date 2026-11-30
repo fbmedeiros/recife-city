@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { comSemente } from './semente.js';
-import { buildClassics } from './classics.js';
+import { buildClassics, inside, ringOf } from './classics.js';
 import { compactGroup } from './compactar.js';
 import { stampMesh, stampDisc } from './collide.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -59,23 +59,50 @@ function buildLandmarksSem(scene, data, named, env) {
     group.add(col);
   }
 
-  // Torre Malakoff: torre com cúpula e relógio sobre o prédio do Arsenal
+  // Torre Malakoff (1853–1855, observatório do Arsenal da Marinha, estilo bizantino): sobre o prédio do Arsenal, o
+  // portão em arco virado pra Praça do Arsenal; a torre quadrada creme e branca com pilastras de cantaria cinza,
+  // janelas em arco e o relógio; no alto, terraço com balaustrada e o observatório octogonal de cúpula metálica.
   const tm = named['Torre Malakoff']?.[0];
   if (tm) {
-    const [x, z] = centroid(tm);
+    const [x, z] = centroid(tm), ring = ringOf(tm);
     const t = new THREE.Group();
-    const white = std('#f3eee4');
-    const body = new THREE.Mesh(new THREE.BoxGeometry(7, 12, 7), white); body.position.y = 11 + 6; t.add(body);
-    const band = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.6, 7.6), std('#d9cfbd')); band.position.y = 23.2; t.add(band);
-    const drum = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 3.2, 3, 16), white); drum.position.y = 25; t.add(drum);
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(2.9, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), std('#6f8a8f', { metalness: 0.4, roughness: 0.4 })); dome.position.y = 26.5; t.add(dome);
+    const creme = std('#f1e6c8'), branco = std('#f8f5ee'), cantaria = std('#a8a196', { roughness: 0.85 }), escuro = std('#2a231c', { roughness: 0.9 });
+    const vidro = std('#33424a', { roughness: 0.2, metalness: 0.5 }), cupula = std('#5f7774', { metalness: 0.55, roughness: 0.35 });
+    const box = (m, sx, sy, sz, px, py, pz) => { const o = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), m); o.position.set(px, py, pz); t.add(o); return o; };
+    // frente: pro lado da Praça do Arsenal (ou do lado mais curto, se não achar a praça)
+    const pr = data.pois.find((p) => /^Praça do Arsenal/.test(p.name));
+    const fa = pr ? Math.atan2(pr.x - x, pr.z - z) : 0, fx = Math.sin(fa), fz = Math.cos(fa);
+    t.rotation.y = fa; // eixo z local = frente
+    let face = 4; for (let d = 1; d < 30; d += 0.5) if (!inside(ring, x + fx * d, z + fz * d)) { face = d; break; }
+    // corpo da torre: 7 × 7 m de 11 a 23 m, creme com pilastras de cantaria nos cantos e cornijas brancas
+    box(creme, 7, 12, 7, 0, 17, 0);
+    for (const [cx, cz] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) box(cantaria, 0.8, 12.2, 0.8, cx * 3.3, 17, cz * 3.3);
+    for (const y of [11.2, 15.6, 22.6]) box(branco, 7.8, 0.55, 7.8, 0, y, 0);
+    // janelas em arco nos quatro lados (dois níveis) e o relógio em cima
+    const arco = new THREE.Shape(); arco.moveTo(-0.6, 0); arco.lineTo(-0.6, 1.6); arco.absarc(0, 1.6, 0.6, Math.PI, 0, true); arco.lineTo(0.6, 0); arco.closePath();
+    const arcoGeo = new THREE.ExtrudeGeometry(arco, { depth: 0.1, bevelEnabled: false });
     for (let k = 0; k < 4; k++) {
-      const clock = new THREE.Mesh(new THREE.CircleGeometry(1.4, 24), std('#fbf8f0', { emissive: '#3a3320' }));
-      const a = (k * Math.PI) / 2;
-      clock.position.set(Math.sin(a) * 3.52, 19, Math.cos(a) * 3.52);
-      clock.rotation.y = a;
-      t.add(clock);
+      const a = (k * Math.PI) / 2, sx = Math.sin(a), sz = Math.cos(a);
+      for (const [dx, y] of [[-1.4, 12.6], [1.4, 12.6], [0, 16.6]]) { const w = new THREE.Mesh(arcoGeo, vidro); w.position.set(sx * 3.52 + Math.cos(a) * dx, y, sz * 3.52 - Math.sin(a) * dx); w.rotation.y = a; t.add(w); }
+      const clock = new THREE.Mesh(new THREE.CircleGeometry(1.25, 28), std('#fbf8f0', { emissive: '#3a3320' })); clock.position.set(sx * 3.56, 20, sz * 3.56); clock.rotation.y = a; t.add(clock);
+      const aro = new THREE.Mesh(new THREE.TorusGeometry(1.3, 0.12, 6, 28), cantaria); aro.position.copy(clock.position); aro.rotation.y = a; t.add(aro);
+      for (const h of [0, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.08, h ? 0.75 : 1.0, 0.04), escuro); const ang = h ? 0.6 : -1.9; p.position.set(clock.position.x + Math.cos(a) * Math.sin(ang) * 0.4 + sx * 0.02, 20 + Math.cos(ang) * (h ? 0.35 : 0.45), clock.position.z - Math.sin(a) * Math.sin(ang) * 0.4 + sz * 0.02); p.rotation.set(0, a, -ang); t.add(p); }
     }
+    // terraço: laje, balaustrada (balaústres em volta) e o observatório octogonal com a cúpula
+    box(branco, 8.4, 0.5, 8.4, 0, 23.1, 0);
+    for (let i = 0; i < 32; i++) { const side = Math.floor(i / 8), u = ((i % 8) + 0.5) / 8 - 0.5, a = (side * Math.PI) / 2; const bx = Math.sin(a) * 4 + Math.cos(a) * u * 8, bz = Math.cos(a) * 4 - Math.sin(a) * u * 8; const b = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.13, 0.8, 6), branco); b.position.set(bx, 23.75, bz); t.add(b); }
+    for (let k = 0; k < 4; k++) { const a = (k * Math.PI) / 2, r = box(branco, 8.4, 0.18, 0.3, Math.sin(a) * 4.05, 24.2, Math.cos(a) * 4.05); r.rotation.y = a; }
+    const drum = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 2.6, 3, 8), creme); drum.position.y = 24.9; drum.rotation.y = Math.PI / 8; t.add(drum);
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; const w = box(vidro, 1.0, 1.7, 0.12, Math.sin(a) * 2.42, 25, Math.cos(a) * 2.42); w.rotation.y = a; }
+    box(branco, 5.8, 0.35, 5.8, 0, 26.5, 0).rotation.y = Math.PI / 4;
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(2.55, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), cupula); dome.position.y = 26.6; t.add(dome);
+    const ponta = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.12, 1.4, 6), cantaria); ponta.position.y = 29.6; t.add(ponta);
+    // portão em arco do Arsenal, na fachada que dá pra praça, com moldura de cantaria
+    const portao = new THREE.Shape(); portao.moveTo(-2.3, 0); portao.lineTo(-2.3, 4.2); portao.absarc(0, 4.2, 2.3, Math.PI, 0, true); portao.lineTo(2.3, 0); portao.closePath();
+    const pg = new THREE.Mesh(new THREE.ExtrudeGeometry(portao, { depth: 0.15, bevelEnabled: false }), escuro); pg.position.set(0, 0.02, face + 0.03); t.add(pg);
+    const moldura = new THREE.Shape(); moldura.moveTo(-3.1, 0); moldura.lineTo(-3.1, 4.2); moldura.absarc(0, 4.2, 3.1, Math.PI, 0, true); moldura.lineTo(3.1, 0); moldura.closePath(); moldura.holes.push(portao);
+    const mg = new THREE.Mesh(new THREE.ExtrudeGeometry(moldura, { depth: 0.35, bevelEnabled: false }), cantaria); mg.position.set(0, 0.02, face - 0.05); t.add(mg);
+    box(cantaria, 7.2, 0.7, 0.5, 0, 7.9, face + 0.1);                                  // verga sobre o portão
     t.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     t.position.set(x, 0, z);
     group.add(t);
