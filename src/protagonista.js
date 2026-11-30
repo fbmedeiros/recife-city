@@ -32,7 +32,9 @@ const RUPA = {
   tenis: { ossos: /^(foot_[lr]|ball_[lr])$/, infla: 0.01 },
 };
 
-// recorta do corpo os triângulos cujos três vértices têm como osso principal um dos ossos da peça
+// recorta do corpo os triângulos que têm algum vértice com osso principal da peça. Cada vértice diz se é da peça
+// (atributo veste, 0 ou 1) e o shader corta a barra onde a interpolação passa de 0,5: linha que passa pelo meio das
+// arestas, em vez da escadinha de triângulos inteiros
 function peca(body, def, mat) {
   const g = body.geometry, pos = g.attributes.position, nor = g.attributes.normal, si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
   const bones = body.skeleton.bones, idx = g.index.array, main = new Uint8Array(pos.count);
@@ -41,8 +43,14 @@ function peca(body, def, mat) {
     main[v] = def.ossos.test(bones[b].name) ? 1 : 0;
   }
   const keep = [];
-  for (let t = 0; t < idx.length; t += 3) if (main[idx[t]] && main[idx[t + 1]] && main[idx[t + 2]]) keep.push(idx[t], idx[t + 1], idx[t + 2]);
+  for (let t = 0; t < idx.length; t += 3) if (main[idx[t]] || main[idx[t + 1]] || main[idx[t + 2]]) keep.push(idx[t], idx[t + 1], idx[t + 2]);
   const ng = g.clone(), p = ng.attributes.position;
+  ng.setAttribute('veste', new THREE.BufferAttribute(Float32Array.from(main), 1));
+  mat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float veste; varying float vVeste;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvVeste = veste;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vVeste;').replace('#include <map_fragment>', '#include <map_fragment>\n  if (vVeste < 0.5) discard;');
+  };
+  mat.customProgramCacheKey = () => 'peca-veste';
   for (let v = 0; v < p.count; v++) p.setXYZ(v, p.getX(v) + nor.getX(v) * def.infla, p.getY(v) + nor.getY(v) * def.infla, p.getZ(v) + nor.getZ(v) * def.infla);
   ng.setIndex(keep);
   const m = new THREE.SkinnedMesh(ng, mat);

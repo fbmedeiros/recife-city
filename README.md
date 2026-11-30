@@ -333,6 +333,8 @@ O script abre o jogo num Chrome sem janela (perfil novo, save vazio) e joga um p
 - senta numa mesa de dominó, joga uma pedra clicando na tela, deixa a partida terminar e levanta da mesa;
 - aceita a peleja de repente na Casa da Cultura, acerta as 5 estrofes clicando na palavra certa e confere o pagamento;
 - pede uma pipa emprestada numa comunidade e, puxando e dando linha, segura ela 20 s acima de 35 m;
+- pega uma alfaia num ensaio de maracatu, bate todas as notas (algumas um pouco atrasadas) e confere o resultado;
+- paga o passeio de jangada, veleja até a boia das piscinas naturais com um piloto que bordeja contra o vento, volta e confere que o tubarão não atacou;
 - liga o toró com alagamento;
 - passa pelo álbum, pelas oito abas do celular, pelo bloco de frevo e pelo som ambiente;
 - para num sinal vermelho, espera o ambulante e compra;
@@ -957,6 +959,32 @@ Também conta:
 - troféu "Pipa no céu";
 - desafio do dia "Empina uma pipa lá no alto".
 
+## Tocar alfaia no maracatu (`src/alfaia.js`)
+Nos ensaios de maracatu de baque virado das comunidades (Linha do Tiro, Bomba do Hemetério, Alto José Bonifácio, Santo Amaro, Peixinhos, Nova Descoberta), a pé, a até 14 m do ensaio, **B** pede uma alfaia ao mestre do apito e abre a tela do baque.
+- As batidas (alfaias desenhadas) vêm descendo numa pista. Você bate quando elas chegam na linha amarela, com **B**, **Espaço** ou tocando na tela.
+- São 8 compassos a 112 BPM, o mesmo andamento dos tambores do ensaio, com o gonguê marcando o tempo. Os padrões vão ficando mais cheios a cada dois compassos (de 4 a 9 batidas).
+- Até 90 ms é "Na mosca!" (vale 1), até 180 ms é "Boa!" (vale 0,6). Batida passada é "perdida". Bater sem nota é "Atravessou!" e tira 0,25.
+- Com **70%** ou mais, o mestre chama pro próximo ensaio e os batuqueiros dividem R$ 10 do chapéu. **Esc** ou "Sair" devolve a alfaia.
+
+Cada batida sua toca um bumbo grave, e o gonguê alterna duas notas. Tudo é som sintetizado, sem gravação.
+
+Também conta:
+- troféu "Baque firme";
+- desafio do dia "Toca alfaia num ensaio de maracatu".
+
+## Passeio de jangada até as piscinas naturais (`src/jangada.js`)
+Na beira d'água de Boa Viagem, uns 400 m ao norte do Parque Dona Lindu, fica a jangada de Seu Lula na areia molhada: toras amarradas, banco e vela latina branca com faixa azul. No mar, a ~330 m da avenida, fica a boia laranja das piscinas naturais, com as pedras do arrecife em volta.
+- A pé, perto de Seu Lula, **B** paga **R$ 15** e você sai velejando, sentado no banco.
+- **A/D** vira o leme, **W** caça a vela (mais rápido) e **S** solta (mais devagar). A câmera vai atrás da jangada.
+- A vela rende pelo ângulo com o vento (a mesma brisa das pipas): de lado rende 100%, de popa uns 55% e de frente quase nada (8%). Pra voltar contra o vento, vai de zigue-zague. O objetivo da tela mostra quanto a vela está rendendo.
+- **Meta:** chegar na boia e voltar pra perto de Seu Lula em até 5 minutos. O piloto do teste faz em ~85 s.
+- **Regras:** encostar na areia longe dele não deixa descer, e **B** só desce perto dele. Na jangada o tubarão não ataca (`sharks.swimming` ignora quem está nela).
+
+Também conta:
+- troféu "Jangadeiro";
+- desafio do dia "Vai de jangada até as piscinas naturais";
+- entrada na agenda.
+
 ## Sinos das igrejas (`src/sinos.js`, `audio.sino`)
 A cada hora cheia do jogo, a igreja mais perto do jogador (a menos de 450 m) bate o sino uma vez por hora, como relógio de 12 horas (15h dá 3 batidas), uma a cada 1,6 s. As igrejas vêm dos lugares de culto do mapa e dos nomes com igreja, basílica, capela, matriz, convento, concatedral ou paróquia. O sino é sintetizado com parciais de sino (fundamental, terça menor, quinta, oitava e um "hum" grave) que demoram a sumir, com o volume pela distância. Quando o relógio volta das 17h pras 6h, não toca.
 
@@ -1350,6 +1378,7 @@ Fotos do jogo (Chrome sem janela, câmera livre, 11h30) lado a lado com fotos do
 - **Em pé esperando:** quem está parado com tronco e pernas do boneco sem giro há meio segundo (fila, coral, plateia, vendedor) também usa a animação de verdade, em vez de ficar duro feito manequim. Os braços que o módulo pôs (palma, instrumento, celular) e a cabeça virada continuam copiados. Um terço do povo (sorteado pela pessoa) fica de conversa, gesticulando (`Idle_Talking_Loop`), e o resto respira na espera (`Idle_Loop`). No Marco Zero, 14 dos 16 corpos de perto passaram a se mexer; a CPU foi de ~0,9 para ~1,5 ms por quadro. `genteReal.conversando` conta quantos estão de conversa.
 - **Olham pra você:** quem está parado ou andando (correndo, não) vira a cabeça devagar para o jogador que passa a até 5 m, pela frente (até ~60° para o lado e um pouco para cima ou para baixo), e volta quando ele se afasta. Vale por cima do balanço de cabeça do módulo (o coral continua cantando), mas não quando o módulo já vira bem a cabeça para outro lado. O jogador vem de `jogadorMesh()` (protagonista.js, o último boneco que recebeu `attach`). `genteReal.olhando` conta quantos estão olhando.
 - **Dão tchau:** pouco menos da metade do povo (sorteado pelo id) acena para o jogador depois de 1 s olhando para ele (0,4 s se vem andando): levanta o braço direito de lado, abre a mão e balança por ~2 s, uma vez por encontro (encontro novo depois de 4 s sem ver o jogador). O kit não tem clipe de aceno: a pose é a de um boneco de caixas com o braço erguido, posta nos ossos pelo mesmo caminho do `MAPA`, e os dedos voltam à pose do modelo (mão aberta). Quem está com o braço direito ocupado pelo módulo (coral com o caderno, músico, celular) não acena. `window.genteReal.acenando` / `acenaram` / `quemAcena` (id da pessoa).
+- **Barra da roupa lisa:** a roupa do corpo novo (NPCs em corpos.js e protagonista em protagonista.js) era recortada por triângulos inteiros, e a barra da manga, da regata e da camisa saía em escadinha. Agora cada vértice diz se a peça dele está vestida, o triângulo da borda entra também, e o shader corta onde a interpolação passa de 0,5: a linha atravessa o meio das arestas e fica quase reta. Nos NPCs, a cor continua a do triângulo (camisa × bermuda com linha firme) e, na barra, usa a cor da peça vizinha (pré-multiplicada, sem roupa = zero).
 - Os módulos não mudam: cada pessoa continua sendo o boneco de `makePerson`, posado pelas juntas (`userData.legL`, `armR`, `upper`, `head`…) e por `animatePerson`. A cada quadro a pose das juntas é copiada para os ossos: coxa, canela, braço, antebraço, tronco e cabeça, com o lado tirado da posição e a pose de referência do primeiro quadro de "parado". Dança, capoeira, dominó, instrumentos e o resto continuam valendo.
 - Só as peças de caixa criadas por `makePerson` somem (`userData.caixas`). O que os módulos penduram depois (pandeiro, véu, moicano) continua visível, preso na junta de caixa. Boné, óculos e sombrinha da pessoa vão para os ossos, como no protagonista.
 - O visual vem de `userData.look`, gravado em `makePerson`:

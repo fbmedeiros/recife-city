@@ -54,12 +54,14 @@ function texTrama() {
 }
 function materialRoupa() {
   const m = new THREE.MeshStandardMaterial({ map: texTrama(), roughness: 0.9, side: THREE.DoubleSide });
-  m.userData.cores = { value: Array.from({ length: 6 }, () => new THREE.Vector4(1, 1, 1, 0)) };
+  m.userData.cores = { value: Array.from({ length: 7 }, () => new THREE.Vector4(0, 0, 0, 0)) }; // 6 = fora das regiões (mão, pescoço): nunca vestido
   m.onBeforeCompile = (sh) => {
     sh.uniforms.cores = m.userData.cores;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float regiao; varying float vRegiao;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRegiao = regiao;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 cores[6]; varying float vRegiao;')
-      .replace('#include <map_fragment>', '#include <map_fragment>\n  { vec4 rc = cores[int(vRegiao + 0.5)]; if (rc.a < 0.5) discard; diffuseColor.rgb *= rc.rgb; }');
+    // cada vértice sabe se a região dele está vestida; o valor é interpolado no triângulo e a barra corta em 0,5, que
+    // passa pelo meio das arestas: linha quase reta em vez da escadinha de triângulos inteiros
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float regiao; attribute float regiaoT; uniform vec4 cores[7]; varying vec4 vRoupa; varying vec4 vCorT;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRoupa = cores[int(regiao + 0.5)]; vCorT = cores[int(regiaoT + 0.5)];');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vRoupa; varying vec4 vCorT;')
+      .replace('#include <map_fragment>', '#include <map_fragment>\n  { if (vRoupa.a < 0.5) discard; diffuseColor.rgb *= vCorT.a > 0.5 ? vCorT.rgb : vRoupa.rgb / vRoupa.a; }'); // cor do triângulo (camisa x bermuda: linha firme); na barra, a da peça vizinha
   };
   m.customProgramCacheKey = () => 'roupa-regioes';
   return m;
@@ -103,10 +105,13 @@ async function montarModelo(k, anims) {
     keep.forEach((t, j) => arr.set(at.array.subarray(t * 3 * n, t * 3 * n + 3 * n), j * 3 * n));
     out.setAttribute(nome, new THREE.BufferAttribute(arr, n, at.normalized));
   }
-  const reg = new Float32Array(keep.length * 3); regT.forEach((r, j) => reg.fill(r, j * 3, j * 3 + 3));
+  const reg = new Float32Array(keep.length * 3);
+  keep.forEach((t, j) => { for (let q = 0; q < 3; q++) { const r = regV[idx[t * 3 + q]]; reg[j * 3 + q] = r >= 0 ? r : 6; } });
   out.setAttribute('regiao', new THREE.BufferAttribute(reg, 1));
+  const regTri = new Float32Array(keep.length * 3); regT.forEach((r, j) => regTri.fill(r, j * 3, j * 3 + 3));
+  out.setAttribute('regiaoT', new THREE.BufferAttribute(regTri, 1));
   const p = out.attributes.position, nr = out.attributes.normal;
-  for (let v = 0; v < p.count; v++) { const d = reg[v] === 5 ? 0.01 : 0.013; p.setXYZ(v, p.getX(v) + nr.getX(v) * d, p.getY(v) + nr.getY(v) * d, p.getZ(v) + nr.getZ(v) * d); }
+  for (let v = 0; v < p.count; v++) { const d = regT[(v / 3) | 0] === 5 ? 0.01 : 0.013; p.setXYZ(v, p.getX(v) + nr.getX(v) * d, p.getY(v) + nr.getY(v) * d, p.getZ(v) + nr.getZ(v) * d); }
   const roupa = new THREE.SkinnedMesh(out, materialRoupa()); roupa.name = 'roupa';
   roupa.bind(body.skeleton, body.bindMatrix); roupa.frustumCulled = false; roupa.castShadow = false; roupa.receiveShadow = true;
   body.parent.add(roupa);
@@ -167,7 +172,7 @@ async function montarModelo(k, anims) {
     ['upperarm_' + ladoR, ['upper', 'armR']], ['lowerarm_' + ladoR, ['upper', 'armR', 'elbowR']],
   ];
   return { k, raiz, refLocal, refWorld, ossoRest, bindLocal, ladoR, cabeca, MAPA, escala: raiz.scale.x,
-    corte: { idxCorpo: idx.slice(), regCorpo, regRoupa: Int8Array.from(regT), nV: si.count, cache: new Map() } };
+    corte: { idxCorpo: idx.slice(), regCorpo, regRoupa: Int8Array.from(regT), regVR: Int8Array.from(reg), nV: si.count, cache: new Map() } };
 }
 
 function carregarModelos() {
@@ -193,14 +198,15 @@ function partilha(src) {
 function cortes(M, mask) {
   const K = M.corte;
   let c = K.cache.get(mask); if (c) return c;
-  const { idxCorpo, regCorpo, regRoupa, nV } = K, nT = regCorpo.length;
+  const { idxCorpo, regCorpo, regRoupa, regVR, nV } = K, nT = regCorpo.length;
   const coberto = (r) => r >= 0 && (mask >> r) & 1;
   const aberto = new Uint8Array(nV); // vértice que encosta em algum triângulo à mostra
   for (let t = 0; t < nT; t++) if (!coberto(regCorpo[t])) { aberto[idxCorpo[t * 3]] = 1; aberto[idxCorpo[t * 3 + 1]] = 1; aberto[idxCorpo[t * 3 + 2]] = 1; }
   const corpo = [];
   for (let t = 0; t < nT; t++) { const a = idxCorpo[t * 3], b = idxCorpo[t * 3 + 1], d = idxCorpo[t * 3 + 2]; if (!coberto(regCorpo[t]) || aberto[a] || aberto[b] || aberto[d]) corpo.push(a, b, d); }
   const roupa = [];
-  for (let t = 0; t < regRoupa.length; t++) if (coberto(regRoupa[t])) roupa.push(t * 3, t * 3 + 1, t * 3 + 2);
+  // triângulo com algum vértice vestido (o shader corta a barra no meio dele)
+  for (let t = 0; t < regRoupa.length; t++) if (coberto(regVR[t * 3]) || coberto(regVR[t * 3 + 1]) || coberto(regVR[t * 3 + 2])) roupa.push(t * 3, t * 3 + 1, t * 3 + 2);
   const Arr = nV > 65535 ? Uint32Array : Uint16Array;
   c = { corpo: new THREE.BufferAttribute(Arr.from(corpo), 1), roupa: new THREE.BufferAttribute((regRoupa.length * 3 > 65535 ? Uint32Array : Uint16Array).from(roupa), 1) };
   K.cache.set(mask, c);
@@ -230,7 +236,7 @@ function vestir(I, look, g) {
   // pele no tom do boneco (tintaPele, protagonista.js: razão entre o tom e a média da textura)
   tintaPele(look.pele, I.corpo.material.color);
   // roupa por região: 0 tronco, 1 braço, 2 antebraço, 3 quadril/coxa, 4 canela, 5 pé
-  const C = I.roupa.userData.cores.value, set = (i, cor) => { if (cor) { _c.set(cor); C[i].set(_c.r, _c.g, _c.b, 1); } else C[i].w = 0; };
+  const C = I.roupa.userData.cores.value, set = (i, cor) => { if (cor) { _c.set(cor); C[i].set(_c.r, _c.g, _c.b, 1); } else C[i].set(0, 0, 0, 0); }; // sem roupa = zero: a cor interpolada até a barra fica pré-multiplicada
   const top = look.top, bot = look.bottom;
   set(0, look.camisa);
   set(1, top === 'regata' || top === 'vestido' ? null : look.camisa);

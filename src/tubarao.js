@@ -25,7 +25,7 @@ export class Sharks {
     if (!this.world.isWater(x, z)) return false;
     const ax = this.avX(z); return ax != null && x > ax && x < ax + 200;
   }
-  get swimming() { return !this.player.vehicle && this.swimmable(this.player.pos.x, this.player.pos.z); }
+  get swimming() { return !this.player.vehicle && !this.player.naJangada && this.swimmable(this.player.pos.x, this.player.pos.z); }
 
   buildShark() {
     const g = new THREE.Group(), grey = new THREE.MeshStandardMaterial({ color: '#6f7d86', roughness: 0.5 }), belly = new THREE.MeshStandardMaterial({ color: '#e9ecec', roughness: 0.6 });
